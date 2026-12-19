@@ -4,6 +4,9 @@ const on = ch => cb => { const f = (_e, d) => cb(d); ipcRenderer.on(ch, f); retu
 contextBridge.exposeInMainWorld("suhayl", {
   ask: text => ipcRenderer.invoke("ask", text),
   hasKey: () => ipcRenderer.invoke("has-key"),
+  getLook: () => ipcRenderer.invoke("get-look"),
+  setLook: v => ipcRenderer.send("set-look", v),
+  onLook: on("look"),
   setKey: k => ipcRenderer.invoke("set-key", k),
   mouse: inside => ipcRenderer.send("mouse", !!inside),
   focus: () => ipcRenderer.send("focus"),

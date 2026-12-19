@@ -1,4 +1,5 @@
 // سهيل على سطح المكتب — النافذة الشفافة، الأيقونة جنب الساعة، الاتصال بسهيل، وتنفيذ الأوامر
+const crypto = require("crypto");
 const { app, BrowserWindow, Tray, Menu, ipcMain, screen, safeStorage, globalShortcut, nativeImage, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
@@ -28,6 +29,11 @@ const setKey = k => {
   else return false;
   writeCfg(c); return true;
 };
+
+// رقم ثابت للجهاز (عشان الحد اليومي المجاني) — ما فيه أي معلومة شخصية
+const installId = () => { const c = readCfg(); if (!c.install) { c.install = crypto.randomUUID(); writeCfg(c); } return c.install; };
+const getLook = () => (readCfg().look === "face" ? "face" : readCfg().look === "full" ? "full" : "");
+const setLook = v => { const c = readCfg(); c.look = v === "face" ? "face" : "full"; writeCfg(c); buildTray(); send("look", c.look); };
 
 const SYSTEM = `أنت «سهيل»، مساعد ذكي عربي تعيش على سطح مكتب المستخدم في ويندوز. تكلّم بلهجة خليجية خفيفة، ردود قصيرة وودودة (سطر أو سطرين غالباً).
 تقدر تتحكم بالجهاز بالأدوات المتاحة فقط: تفتح برامج ومواقع ومجلدات، تدوّر على الملفات، تسوي ملاحظات، تضبط الصوت والأغاني، تحط تذكيرات، وتعطي معلومات الجهاز.
@@ -61,7 +67,8 @@ function toggle() { if (!win) return; if (win.isVisible()) win.hide(); else { wi
 const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
 
 function buildTray() {
-  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "renderer", "tray.png")));
+  if (!tray) { tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "renderer", "tray.png"))); tray.on("click", toggle); }
+  const look = getLook() || "full";
   const login = app.getLoginItemSettings().openAtLogin;
   tray.setToolTip("سهيل");
   tray.setContextMenu(Menu.buildFromTemplate([
@@ -69,12 +76,14 @@ function buildTray() {
     { label: "كلّم سهيل  (Ctrl+Shift+Space)", click: () => { win.showInactive(); send("open-chat"); } },
     { label: "الإعدادات", click: () => { win.show(); send("open-settings"); } },
     { type: "separator" },
+    { label: "الشكل: الشخصية كاملة", type: "radio", checked: look === "full", click: () => setLook("full") },
+    { label: "الشكل: الوجه بس", type: "radio", checked: look === "face", click: () => setLook("face") },
+    { type: "separator" },
     { label: "يشتغل مع تشغيل ويندوز", type: "checkbox", checked: login, click: m => app.setLoginItemSettings({ openAtLogin: m.checked }) },
     { label: "افتح منصة سهيل", click: () => shell.openExternal("https://suhaylai.com") },
     { type: "separator" },
     { label: "خروج", click: () => app.quit() },
   ]));
-  tray.on("click", toggle);
 }
 
 // ===== IPC =====
@@ -87,6 +96,8 @@ ipcMain.on("move", (_e, d) => {
 ipcMain.on("moved", () => { if (!win) return; const [x, y] = win.getPosition(); const c = readCfg(); c.x = x; c.y = y; writeCfg(c); });
 ipcMain.on("hide", () => win && win.hide());
 ipcMain.handle("has-key", () => !!getKey());
+ipcMain.handle("get-look", () => getLook());
+ipcMain.on("set-look", (_e, v) => setLook(v));
 ipcMain.handle("set-key", (_e, k) => {
   k = String(k || "").trim();
   if (k && !/^shl_[A-Za-z0-9_-]{10,}$/.test(k)) return { ok: false, error: "المفتاح لازم يبدأ بـ shl_" };
@@ -103,10 +114,13 @@ const confirm = text => new Promise(res => {
 const notify = (text, kind) => { if (win && !win.isVisible()) win.showInactive(); send("say", { text, kind }); };
 
 async function callAI(messages) {
-  const key = getKey(); if (!key) throw Object.assign(new Error("no_key"), { code: "no_key" });
+  // بدون مفتاح = مجاني بحد يومي، ومع مفتاح المشترك = بدون حد يومي وردود أطول
+  const key = getKey();
+  const headers = { "Content-Type": "application/json", "x-suhayl-app": "desktop", "x-install-id": installId() };
+  if (key) headers.Authorization = "Bearer " + key;
   const r = await fetch(API, {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-    body: JSON.stringify({ messages, tools: tools.DEFS, tool_choice: "auto", max_tokens: 700, temperature: 0.4 }),
+    method: "POST", headers,
+    body: JSON.stringify({ messages, tools: tools.DEFS, tool_choice: "auto", max_tokens: key ? 1200 : 600, temperature: 0.4 }),
     signal: AbortSignal.timeout(60000),
   });
   const j = await r.json().catch(() => ({}));
@@ -141,9 +155,11 @@ ipcMain.handle("ask", async (_e, text) => {
     return { ok: true, reply: "خلصت 👍" };
   } catch (e) {
     const code = e.code;
-    const msg = code === "no_key" ? "no_key"
-      : code === 401 || code === "invalid_api_key" ? "المفتاح غلط أو ملغي — حط مفتاح جديد من الإعدادات"
-      : code === 429 || code === "rate_limit" ? "خلص حدّك الشهري من الرسائل"
+    const msg = code === "free_daily" ? "free_daily"
+      : code === "plan_required" ? "مفتاحك يحتاج اشتراك فعّال — احذف المفتاح وكمّل مجاناً، أو جدّد اشتراكك"
+      : code === 401 || code === "invalid_api_key" ? "المفتاح غلط أو ملغي — حط مفتاح جديد من الإعدادات أو احذفه وكمّل مجاناً"
+      : code === "monthly_cap" ? "خلص حدّك الشهري من الرسائل"
+      : code === 429 || code === "rate_limit_exceeded" ? "ضغط كثير، جرّب بعد شوي"
       : e.name === "TimeoutError" ? "سهيل تأخر بالرد، جرّب مرة ثانية"
       : "صار خطأ في الاتصال، تأكد من النت";
     if (history.length && history[history.length - 1].role === "user") history.pop();
