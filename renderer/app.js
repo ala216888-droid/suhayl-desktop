@@ -111,7 +111,7 @@ S.onVoice(v => { setVoice(v); say(v ? "رجع صوتي 🔊" : "سكتّ 🤐", 
 // ===== اللوحة =====
 const showView = v => { $("vChat").hidden = v !== "chat"; $("vSet").hidden = v !== "set"; $("vTasks").hidden = v !== "tasks"; if (v === "tasks") S.tasksGet().then(drawTasks); };
 const openPanel = async v => {
-  panel.hidden = false; S.focus();
+  panel.hidden = false; S.focus(); S.fit();
   showView(v || "chat"); say(""); if (v === "set") planTag();
   if (!v || v === "chat") setTimeout(() => inp.focus(), 60);
 };
