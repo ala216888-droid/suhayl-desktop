@@ -66,3 +66,19 @@ button.wide{width:100%;margin-top:6px}
 .note{font-size:12px;color:#7FA3C9!important}
 .caps{margin:0 0 8px;padding-inline-start:18px;color:#B9C6E4}.caps em{color:#5EEAD4;font-style:normal}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* اختيار الشكل */
+.looks{display:flex;gap:8px;margin:4px 0 12px}
+.lk{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;border-radius:14px;border:1.5px solid rgba(148,180,255,.2);background:rgba(255,255,255,.03);color:#DDE6F7;font:inherit;font-size:12.5px;cursor:pointer}
+.lk:hover{border-color:rgba(45,212,191,.5)}
+.lk.on{border-color:#2DD4BF;background:rgba(45,212,191,.12);box-shadow:0 0 0 1px #2DD4BF inset}
+.lki{height:70px;display:grid;place-items:center}.lki img{max-height:70px;max-width:70px}.lki img.rnd{width:58px;height:58px;border-radius:50%;box-shadow:0 0 14px rgba(45,212,191,.5)}
+.tag{font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px;background:rgba(148,180,255,.14);color:#B9C6E4;vertical-align:middle}
+.tag.pro{background:rgba(45,212,191,.18);color:#5EEAD4}
+/* وضع الوجه بس */
+.pet.face{width:150px;height:150px}
+.face-clip{position:relative;overflow:hidden;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+.face-clip .rg{position:absolute;top:0}
+.bub .pick{display:flex;gap:8px;margin-top:8px}.bub .pick button{flex:1;white-space:nowrap}
+.m.e .go{display:block;margin-top:6px;color:#5EEAD4;text-decoration:underline;cursor:pointer;background:none;border:0;font:inherit;padding:0}
+.lki.stk{position:relative;width:36px}.lki.stk img{position:absolute;inset:0;width:36px;height:70px;max-width:none}

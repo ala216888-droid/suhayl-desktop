@@ -38,9 +38,14 @@
 
     <div class="view" id="vSet" hidden>
       <div class="set">
-        <h3>مفتاح سهيل</h3>
-        <p>البرنامج يحتاج مفتاح API من حسابك في منصة سهيل (للمشتركين). تلقاه في المنصة: <b>الموصلات ← API للمطورين</b>.</p>
-        <input type="password" id="key" placeholder="shl_…" autocomplete="off" spellcheck="false" dir="ltr">
+        <h3>شكل سهيل</h3>
+        <div class="looks" id="looks" role="radiogroup" aria-label="شكل سهيل">
+          <button type="button" class="lk" data-look="full" role="radio"><span class="lki stk"><img src="mascot/present-body.webp" alt=""><img src="mascot/present-head.webp" alt=""><img src="mascot/present-hand.webp" alt=""></span><b>الشخصية كاملة</b></button>
+          <button type="button" class="lk" data-look="face" role="radio"><span class="lki"><img src="mascot/avatar.webp" alt="" class="rnd"></span><b>الوجه بس</b></button>
+        </div>
+        <h3>الاشتراك <small class="tag" id="planTag">مجاني</small></h3>
+        <p>البرنامج مجاني للكل (<b>٤٠ رسالة باليوم</b>). إذا أنت مشترك في سهيل حط مفتاحك وتصير <b>بدون حد يومي وردوده أطول وأذكى</b>. المفتاح تلقاه في المنصة: الموصلات ← API للمطورين.</p>
+        <input type="password" id="key" placeholder="shl_…  (اختياري)" autocomplete="off" spellcheck="false" dir="ltr">
         <div class="row"><button type="button" class="pri" id="saveKey">حفظ</button><button type="button" class="sec" id="getKey">افتح المنصة</button><button type="button" class="sec" id="delKey">حذف المفتاح</button></div>
         <p class="msg" id="keyMsg" role="status"></p>
         <p class="note">🔒 المفتاح محفوظ مشفّر على جهازك ويروح بس لسيرفر سهيل.</p>

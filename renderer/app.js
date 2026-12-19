@@ -12,11 +12,22 @@ document.querySelectorAll(".hit").forEach(el => {
 });
 
 // ===== حالات الشخصية =====
-let pose = "", bt = 0, back = 0, lastAct = Date.now();
+let pose = "", bt = 0, back = 0, lastAct = Date.now(), look = "full";
+// وضع «الوجه بس»: نقص الرأس من نفس الشخصية المتحركة (يرمش ويميل ونجمته تلمع)
+const FACE = { present: [.42, .40], wave: [.43, .58], think: [.40, .52], happy: [1, .5], back: [.45, .5] };
+const draw = p => {
+  if (look !== "face") return rig(p, p === "happy" ? 132 : 190);
+  const [cr, cx] = FACE[p] || [.42, .5], fh = 140, box = document.createElement("div");
+  box.className = "face-clip"; box.style.cssText = `width:150px;height:${fh}px`;
+  const r = rig(p, Math.round(fh / cr)); r.style.left = Math.round(75 - cx * parseFloat(r.style.width)) + "px";
+  box.appendChild(r); return box;
+};
+const applyLook = v => { look = v === "face" ? "face" : "full"; pet.classList.toggle("face", look === "face"); const p = pose || "present"; pose = ""; set(p); markLooks(); };
+const markLooks = () => document.querySelectorAll(".lk").forEach(b => { const on = b.dataset.look === look; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
 const set = (p, cls) => {
   pet.classList.remove("sad", "sleep");
   if (cls) pet.classList.add(cls);
-  if (p !== pose) { fig.replaceChildren(rig(p, p === "happy" ? 132 : 190)); pose = p; fig.classList.remove("pop"); void fig.offsetWidth; fig.classList.add("pop"); }
+  if (p !== pose) { fig.replaceChildren(draw(p)); pose = p; fig.classList.remove("pop"); void fig.offsetWidth; fig.classList.add("pop"); }
 };
 const say = (html, ms = 3200, isHtml = false) => {
   clearTimeout(bt);
@@ -52,8 +63,7 @@ pet.addEventListener("pointerup", e => {
 const showView = v => { $("vChat").hidden = v !== "chat"; $("vSet").hidden = v !== "set"; };
 const openPanel = async v => {
   panel.hidden = false; S.focus();
-  if (!(await S.hasKey())) v = "set";
-  showView(v || "chat"); say("");
+  showView(v || "chat"); say(""); if (v === "set") planTag();
   setTimeout(() => (v === "set" ? $("key") : inp).focus(), 60);
 };
 const closePanel = () => { panel.hidden = true; };
@@ -67,12 +77,15 @@ S.onOpenSettings(() => openPanel("set"));
 S.onWake(() => { set("wave"); say("هلا! 👋", 2000); later(idle, 2200); });
 
 // ===== الإعدادات =====
+const planTag = async () => { const k = await S.hasKey(), t = $("planTag"); t.textContent = k ? "مشترك ⭐" : "مجاني"; t.classList.toggle("pro", k); };
+$("looks").addEventListener("click", e => { const b = e.target.closest(".lk"); if (b) S.setLook(b.dataset.look); });
+S.onLook(v => { applyLook(v); set("happy"); say(v === "face" ? "كذا أخف؟ 😄" : "رجعت كامل! 💪", 2200); later(idle, 2400); });
 $("saveKey").onclick = async () => {
   const r = await S.setKey($("key").value); const m = $("keyMsg");
-  m.className = "msg" + (r.ok ? "" : " err"); m.textContent = r.ok ? "تم حفظ المفتاح ✓" : r.error;
+  m.className = "msg" + (r.ok ? "" : " err"); m.textContent = r.ok ? "تم حفظ المفتاح ✓ — صرت بدون حد يومي" : r.error; planTag();
   if (r.ok) { $("key").value = ""; set("happy"); say("جاهز! كلّمني 😄", 2600); later(idle, 2800); setTimeout(() => openPanel("chat"), 900); }
 };
-$("delKey").onclick = async () => { await S.setKey(""); $("keyMsg").className = "msg"; $("keyMsg").textContent = "انحذف المفتاح"; };
+$("delKey").onclick = async () => { await S.setKey(""); $("keyMsg").className = "msg"; $("keyMsg").textContent = "انحذف المفتاح — رجعت للمجاني"; planTag(); };
 $("getKey").onclick = () => S.openKeys();
 
 // ===== المحادثة =====
@@ -97,8 +110,10 @@ form.addEventListener("submit", async e => {
   busy = false; $("send").disabled = false; status.textContent = "جاهز";
   if (r.ok) {
     add("a", r.reply); set("happy"); say(panel.hidden ? r.reply.slice(0, 160) : "", panel.hidden ? 6000 : 0); later(idle, 2600);
-  } else if (r.error === "no_key") {
-    set("think"); say(""); add("e", "أحتاج مفتاح سهيل أول — حطّه من الإعدادات"); setTimeout(() => openPanel("set"), 900); later(idle, 2000);
+  } else if (r.error === "free_daily") {
+    const d = add("e", "خلصت رسائلك المجانية اليوم 😅 ترجع بكرة.");
+    const b = document.createElement("button"); b.type = "button"; b.className = "go"; b.textContent = "مشترك؟ حط مفتاحك وكمّل بدون حد"; b.onclick = () => openPanel("set"); d.appendChild(b);
+    set("back", "sad"); say("خلصت رسائل اليوم", 2600); later(idle, 3200);
   } else if (r.error) {
     add("e", r.error); set("back", "sad"); say("صار خطأ 😔", 2600); later(idle, 3200);
   }
@@ -140,6 +155,13 @@ setInterval(() => {
   else if (r < 0.55) { set("think"); later(idle, 4000); }
 }, 28000);
 
-// البداية
-set("wave"); say("هلا! أنا سهيل 👋 اضغط عليّ", 4500); later(idle, 4800);
-S.hasKey().then(k => { if (!k) setTimeout(() => say("أول شي: حط مفتاحك من الإعدادات ⚙️", 5000), 5200); });
+// البداية: أول مرة يسألك تبيه كامل ولا وجه بس
+S.getLook().then(v => {
+  look = v === "face" ? "face" : "full"; pet.classList.toggle("face", look === "face"); markLooks();
+  set("wave");
+  if (v) { say("هلا! أنا سهيل 👋 اضغط عليّ", 4500); later(idle, 4800); return; }
+  const w = document.createElement("div");
+  w.innerHTML = `<div>هلا! أنا سهيل 👋 كيف تبيني أكون على شاشتك؟</div><div class="pick"><button type="button" class="pri" data-v="full">الشخصية كاملة</button><button type="button" class="sec" data-v="face">الوجه بس</button></div>`;
+  w.querySelectorAll("button").forEach(b => b.onclick = () => { S.setLook(b.dataset.v); });
+  clearTimeout(bt); bub.replaceChildren(w); bub.hidden = false;
+});
