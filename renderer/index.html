@@ -14,6 +14,7 @@
     <header class="ph">
       <img src="mascot/avatar.webp" alt="" class="pav">
       <div class="pt"><b>سهيل</b><small id="status">جاهز</small></div>
+      <button type="button" class="ib" id="btnTasks" title="مهامي" aria-label="مهامي"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><i class="cnt" id="tCnt" hidden></i></button>
       <button type="button" class="ib" id="btnClear" title="محادثة جديدة" aria-label="محادثة جديدة"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" class="ib" id="btnSet" title="الإعدادات" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       <button type="button" class="ib" id="btnClose" title="سكّر" aria-label="سكّر"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
@@ -28,11 +29,22 @@
           <button type="button">ذكّرني أشرب ماء بعد ٣٠ دقيقة</button>
           <button type="button">وقّف الأغنية</button>
           <button type="button">افتح مجلد التنزيلات</button>
+          <button type="button">شوف شاشتي وقل لي وش تشوف</button>
+          <button type="button">وش مهامي اليوم؟</button>
         </div>
       </div>
       <form class="comp" id="form">
         <textarea id="inp" rows="1" maxlength="1500" placeholder="قل لسهيل وش يسوي…" aria-label="رسالتك"></textarea>
         <button type="submit" class="send" id="send" aria-label="أرسل"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </form>
+    </div>
+
+    <div class="view" id="vTasks" hidden>
+      <div class="tasks" id="tList"></div>
+      <form class="comp" id="tForm">
+        <input id="tInp" maxlength="200" placeholder="مهمة جديدة…" aria-label="مهمة جديدة">
+        <select id="tWhen" aria-label="متى أذكّرك"><option value="">بدون تذكير</option><option value="15">بعد ربع ساعة</option><option value="30">بعد نص ساعة</option><option value="60">بعد ساعة</option><option value="180">بعد ٣ ساعات</option><option value="1440">بكرة</option></select>
+        <button type="submit" class="send" aria-label="أضف"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       </form>
     </div>
 
@@ -43,6 +55,9 @@
           <button type="button" class="lk" data-look="full" role="radio"><span class="lki stk"><img src="mascot/present-body.webp" alt=""><img src="mascot/present-head.webp" alt=""><img src="mascot/present-hand.webp" alt=""></span><b>الشخصية كاملة</b></button>
           <button type="button" class="lk" data-look="face" role="radio"><span class="lki"><img src="mascot/avatar.webp" alt="" class="rnd"></span><b>الوجه بس</b></button>
         </div>
+        <h3>ينتبه لشغلك</h3>
+        <button type="button" class="tg" id="awareTg" role="switch"><i></i><span>سهيل يعرف البرنامج المفتوح قدامك ويقترح مساعدة</span></button>
+        <p class="note">ما يشوف الشاشة إلا لما تطلب منه («شوف شاشتي») ويستأذنك أول مرة.</p>
         <h3>الصوت</h3>
         <button type="button" class="tg" id="voiceTg" role="switch"><i></i><span>سهيل يقرأ ردوده بصوت الجهاز</span></button>
         <h3>الاشتراك <small class="tag" id="planTag">مجاني</small></h3>

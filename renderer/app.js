@@ -109,21 +109,48 @@ const setVoice = v => { voice = !!v; try { localStorage.setItem("sh_voice", voic
 S.onVoice(v => { setVoice(v); say(v ? "رجع صوتي 🔊" : "سكتّ 🤐", 1800); });
 
 // ===== اللوحة =====
-const showView = v => { $("vChat").hidden = v !== "chat"; $("vSet").hidden = v !== "set"; };
+const showView = v => { $("vChat").hidden = v !== "chat"; $("vSet").hidden = v !== "set"; $("vTasks").hidden = v !== "tasks"; if (v === "tasks") S.tasksGet().then(drawTasks); };
 const openPanel = async v => {
   panel.hidden = false; S.focus();
   showView(v || "chat"); say(""); if (v === "set") planTag();
-  setTimeout(() => (v === "set" ? $("key") : inp).focus(), 60);
+  if (!v || v === "chat") setTimeout(() => inp.focus(), 60);
 };
 const closePanel = () => { panel.hidden = true; };
 const togglePanel = () => { if (panel.hidden) { set("wave"); later(idle, 1600); openPanel("chat"); } else closePanel(); };
 $("btnClose").onclick = closePanel;
 $("btnSet").onclick = () => openPanel("set");
+$("btnTasks").onclick = () => openPanel("tasks");
 $("backChat").onclick = () => openPanel("chat");
 $("btnClear").onclick = () => { S.clear(); msgs.querySelectorAll(".m").forEach(x => x.remove()); $("chips").hidden = false; inp.focus(); };
 S.onOpenChat(() => openPanel("chat"));
 S.onOpenSettings(() => openPanel("set"));
 S.onWake(() => { set("wave"); say("هلا! 👋", 2000); later(idle, 2200); });
+
+// ===== المهام =====
+const fmtDue = t => { if (!t.due || t.done) return ""; const m = Math.round((t.due - Date.now()) / 60000); return m <= 0 ? "الحين" : m < 60 ? `بعد ${m} د` : m < 1440 ? `بعد ${Math.round(m / 60)} س` : "بكرة+"; };
+const drawTasks = list => {
+  const L = $("tList"), open = list.filter(t => !t.done).length; $("tCnt").hidden = !open; $("tCnt").textContent = open;
+  if (!list.length) { L.innerHTML = '<div class="tempty">ما عندك مهام 🎉<br>أضف وحدة تحت، أو قل لي في المحادثة: «ذكّرني أتصل على أحمد بعد ساعة»</div>'; return; }
+  L.replaceChildren(...[...list].sort((a, b) => a.done - b.done).map(t => {
+    const d = document.createElement("label"); d.className = "tk" + (t.done ? " done" : "");
+    d.innerHTML = `<input type="checkbox" ${t.done ? "checked" : ""}><span></span><small>${fmtDue(t)}</small><button type="button" aria-label="حذف">×</button>`;
+    d.querySelector("span").textContent = t.text;
+    d.querySelector("input").onchange = async () => { const l = await S.tasksToggle(t.id); drawTasks(l); if (!t.done) { set("happy"); burst(["✓", "✦", "★"], 8); say("خلصتها! 💪", 1800); later(idle, 2000); } };
+    d.querySelector("button").onclick = async e => { e.preventDefault(); drawTasks(await S.tasksDel(t.id)); };
+    return d;
+  }));
+};
+$("tForm").addEventListener("submit", async e => { e.preventDefault(); const v = $("tInp").value.trim(); if (!v) return; drawTasks(await S.tasksAdd(v, +$("tWhen").value || 0)); $("tInp").value = ""; set("happy"); say("أضفتها ✓", 1500); later(idle, 1800); });
+S.onTasks(drawTasks); S.tasksGet().then(drawTasks);
+setInterval(() => { if (!$("vTasks").hidden) S.tasksGet().then(drawTasks); }, 60000);
+
+// ===== ينتبه للبرنامج المفتوح =====
+let ctxApp = "";
+S.onCtx(c => { ctxApp = c.app; if (!busy && !panel.hidden) status.textContent = "شايفك في " + c.app; });
+let aware = true;
+const setAware = v => { aware = !!v; const b = $("awareTg"); b.classList.toggle("on", aware); b.setAttribute("aria-checked", aware); };
+S.awareGet().then(setAware);
+$("awareTg").onclick = () => { setAware(!aware); S.awareSet(aware); };
 
 // ===== الإعدادات =====
 $("voiceTg").onclick = () => setVoice(!voice);
@@ -190,6 +217,12 @@ S.onConfirmTimeout(() => say("ما رديت، فما سويتها", 2200));
 
 // تذكير أو كلام من البرنامج
 S.onSay(({ text, kind }) => {
+  if (kind === "info") { say(text, 1800); return; }
+  if (kind === "hint") {
+    if (busy || !panel.hidden || pet.classList.contains("sleep") || !bub.hidden) return;
+    set("wave"); anim("hop", 700); say(text, 6000); bub.classList.add("hint"); bub.onclick = () => { bub.classList.remove("hint"); bub.onclick = null; openPanel("chat"); }; later(idle, 6200);
+    setTimeout(() => { bub.classList.remove("hint"); bub.onclick = null; }, 6200); return;
+  }
   set(kind === "reminder" ? "wave" : "present"); pet.classList.add("hop");
   say((kind === "reminder" ? "⏰ " : "") + text, 12000); talk(text); setTimeout(() => pet.classList.remove("hop"), 700); later(idle, 12000);
 });

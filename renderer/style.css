@@ -122,3 +122,17 @@ button.wide{width:100%;margin-top:6px}
 .face-clip .rg{animation-name:none;filter:none}
 .face-clip .rg.rg-bounce{animation:rgBounce 2.2s ease-in-out infinite}
 .pet.face .fig{filter:drop-shadow(0 0 12px rgba(45,212,191,.45))}
+
+/* المهام */
+.ib{position:relative}.cnt{position:absolute;top:2px;inset-inline-end:2px;min-width:15px;height:15px;padding:0 3px;border-radius:99px;background:#2DD4BF;color:#04101F;font-size:10px;font-style:normal;font-weight:800;line-height:15px;text-align:center}
+.cnt[hidden]{display:none}
+.tasks{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px;user-select:text}
+.tk{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:#0F1A33;border:1px solid rgba(148,180,255,.12)}
+.tk input{width:17px;height:17px;accent-color:#2DD4BF;flex:none;cursor:pointer}
+.tk span{flex:1;font-size:13.5px;line-height:1.5}.tk.done span{text-decoration:line-through;color:#6B7FA6}
+.tk small{color:#5EEAD4;font-size:11px;white-space:nowrap}
+.tk button{border:0;background:none;color:#6B7FA6;cursor:pointer;font-size:15px;padding:0 4px}.tk button:hover{color:#FCA5A5}
+.tempty{color:#7FA3C9;font-size:13px;text-align:center;padding:24px 8px;line-height:1.8}
+#tForm input{flex:1;min-width:0;padding:9px 12px;border-radius:14px;border:1px solid rgba(148,180,255,.18);background:#0D152B;color:#fff;font:inherit;font-size:13.5px;outline:none}
+#tForm select{width:96px;padding:8px 4px;border-radius:12px;border:1px solid rgba(148,180,255,.18);background:#0D152B;color:#DDE6F7;font:inherit;font-size:12px}
+.bub.hint{cursor:pointer}
