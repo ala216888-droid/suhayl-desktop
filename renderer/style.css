@@ -136,3 +136,4 @@ button.wide{width:100%;margin-top:6px}
 #tForm input{flex:1;min-width:0;padding:9px 12px;border-radius:14px;border:1px solid rgba(148,180,255,.18);background:#0D152B;color:#fff;font:inherit;font-size:13.5px;outline:none}
 #tForm select{width:96px;padding:8px 4px;border-radius:12px;border:1px solid rgba(148,180,255,.18);background:#0D152B;color:#DDE6F7;font:inherit;font-size:12px}
 .bub.hint{cursor:pointer}
+.sizes{display:flex;gap:6px;margin:4px 0 12px}.sz{flex:1;padding:8px;border-radius:12px;border:1.5px solid rgba(148,180,255,.2);background:rgba(255,255,255,.03);color:#DDE6F7;font:inherit;font-size:13px;cursor:pointer}.sz.on{border-color:#2DD4BF;background:rgba(45,212,191,.12)}

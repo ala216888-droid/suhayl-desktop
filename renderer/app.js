@@ -18,14 +18,17 @@ new MutationObserver(() => requestAnimationFrame(sync)).observe(document.body, {
 let pose = "", bt = 0, back = 0, lastAct = Date.now(), look = "full";
 // وضع «الوجه بس»: نقص الرأس من نفس الشخصية المتحركة (يرمش ويميل ونجمته تلمع)
 const FACE = { present: [.42, .40], wave: [.43, .58], think: [.40, .52], happy: [1, .5], sleep: [1, .5], back: [.45, .5] };
+// الحجم: صغير / متوسط / كبير (يتحفظ)
+let Z = .8; try { Z = parseFloat(localStorage.getItem("sh_size")) || .8; } catch (_) {}
+const sizePet = () => { const f = look === "face"; pet.style.width = Math.round(150 * Z) + "px"; pet.style.height = Math.round((f ? 150 : 200) * Z) + "px"; };
 const draw = p => {
-  if (look !== "face") return rig(p, p === "happy" || p === "sleep" ? 132 : 190);
-  const [cr, cx] = FACE[p] || [.42, .5], fh = 140, box = document.createElement("div");
-  box.className = "face-clip"; box.style.cssText = `width:150px;height:${fh}px`;
-  const r = rig(p, Math.round(fh / cr)); r.style.left = Math.round(75 - cx * parseFloat(r.style.width)) + "px";
+  if (look !== "face") return rig(p, Math.round((p === "happy" || p === "sleep" ? 132 : 190) * Z));
+  const [cr, cx] = FACE[p] || [.42, .5], fh = Math.round(140 * Z), fw = Math.round(150 * Z), box = document.createElement("div");
+  box.className = "face-clip"; box.style.cssText = `width:${fw}px;height:${fh}px`;
+  const r = rig(p, Math.round(fh / cr)); r.style.left = Math.round(fw / 2 - cx * parseFloat(r.style.width)) + "px";
   box.appendChild(r); return box;
 };
-const applyLook = v => { look = v === "face" ? "face" : "full"; pet.classList.toggle("face", look === "face"); const p = pose || "present"; pose = ""; set(p); markLooks(); };
+const applyLook = v => { look = v === "face" ? "face" : "full"; pet.classList.toggle("face", look === "face"); sizePet(); const p = pose || "present"; pose = ""; set(p); markLooks(); };
 const markLooks = () => document.querySelectorAll(".lk").forEach(b => { const on = b.dataset.look === look; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
 const set = (p, cls) => {
   pet.classList.remove("sad", "sleep");
@@ -156,6 +159,9 @@ $("awareTg").onclick = () => { setAware(!aware); S.awareSet(aware); };
 $("voiceTg").onclick = () => setVoice(!voice);
 setVoice(voice);
 const planTag = async () => { const k = await S.hasKey(), t = $("planTag"); t.textContent = k ? "مشترك ⭐" : "مجاني"; t.classList.toggle("pro", k); };
+const markSize = () => document.querySelectorAll(".sz").forEach(b => b.classList.toggle("on", +b.dataset.z === Z));
+$("sizes").addEventListener("click", e => { const b = e.target.closest(".sz"); if (!b) return; Z = +b.dataset.z; try { localStorage.setItem("sh_size", Z); } catch (_) {} sizePet(); const p = pose; pose = ""; set(p || "present"); markSize(); });
+markSize();
 $("looks").addEventListener("click", e => { const b = e.target.closest(".lk"); if (b) S.setLook(b.dataset.look); });
 S.onLook(v => { applyLook(v); set("happy"); say(v === "face" ? "كذا أخف؟ 😄" : "رجعت كامل! 💪", 2200); later(idle, 2400); });
 $("saveKey").onclick = async () => {
@@ -262,7 +268,7 @@ setTimeout(tick, 9000);
 
 // البداية: أول مرة يسألك تبيه كامل ولا وجه بس
 S.getLook().then(v => {
-  look = v === "face" ? "face" : "full"; pet.classList.toggle("face", look === "face"); markLooks();
+  look = v === "face" ? "face" : "full"; pet.classList.toggle("face", look === "face"); sizePet(); markLooks();
   set("wave");
   if (v) { say("هلا! أنا سهيل 👋 اضغط عليّ", 4500); later(idle, 4800); return; }
   const w = document.createElement("div");
