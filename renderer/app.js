@@ -5,18 +5,21 @@ const $ = id => document.getElementById(id);
 const pet = $("pet"), fig = $("fig"), bub = $("bub"), panel = $("panel"), msgs = $("msgs"), inp = $("inp"), form = $("form"), status = $("status");
 
 // ===== الماوس: الأجزاء الشفافة تعدّي الضغط للي تحتها =====
-let over = 0;
-document.querySelectorAll(".hit").forEach(el => {
-  el.addEventListener("mouseenter", () => { over++; S.mouse(true); });
-  el.addEventListener("mouseleave", () => { over = Math.max(0, over - 1); if (!over && !dragging) S.mouse(false); });
-});
+// نشيّك مكان الماوس نفسه (مو عدّاد دخول/خروج) عشان ما يعلق ويمسك الضغطات اللي تحت سهيل
+let inside = false, mx = -1, my = -1;
+const hitAt = (x, y) => { const el = x < 0 ? null : document.elementFromPoint(x, y); return !!(el && el.closest(".hit:not([hidden])")); };
+const sync = () => { const v = dragging || hitAt(mx, my); if (v !== inside) { inside = v; S.mouse(v); } };
+document.addEventListener("mousemove", e => { mx = e.clientX; my = e.clientY; sync(); });
+document.documentElement.addEventListener("mouseleave", () => { mx = my = -1; if (!dragging) sync(); });
+window.addEventListener("blur", () => setTimeout(sync, 50));
+new MutationObserver(() => requestAnimationFrame(sync)).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden", "class"], childList: true });
 
 // ===== حالات الشخصية =====
 let pose = "", bt = 0, back = 0, lastAct = Date.now(), look = "full";
 // وضع «الوجه بس»: نقص الرأس من نفس الشخصية المتحركة (يرمش ويميل ونجمته تلمع)
-const FACE = { present: [.42, .40], wave: [.43, .58], think: [.40, .52], happy: [1, .5], back: [.45, .5] };
+const FACE = { present: [.42, .40], wave: [.43, .58], think: [.40, .52], happy: [1, .5], sleep: [1, .5], back: [.45, .5] };
 const draw = p => {
-  if (look !== "face") return rig(p, p === "happy" ? 132 : 190);
+  if (look !== "face") return rig(p, p === "happy" || p === "sleep" ? 132 : 190);
   const [cr, cx] = FACE[p] || [.42, .5], fh = 140, box = document.createElement("div");
   box.className = "face-clip"; box.style.cssText = `width:150px;height:${fh}px`;
   const r = rig(p, Math.round(fh / cr)); r.style.left = Math.round(75 - cx * parseFloat(r.style.width)) + "px";
@@ -38,7 +41,20 @@ const say = (html, ms = 3200, isHtml = false) => {
 };
 const later = (fn, ms) => { clearTimeout(back); back = setTimeout(fn, ms); };
 const idle = () => set("present");
-const touch = () => { lastAct = Date.now(); if (pet.classList.contains("sleep")) { set("wave"); say("صحيت! 😄", 2000); later(idle, 2500); } };
+// ===== حركات =====
+const anim = (cls, ms) => { pet.classList.remove(cls); void pet.offsetWidth; pet.classList.add(cls); setTimeout(() => pet.classList.remove(cls), ms); };
+// شرار/نجوم/نوتات تطلع من سهيل
+const burst = (chars, n = 8) => {
+  for (let i = 0; i < n; i++) {
+    const e = document.createElement("i"); e.className = "fx"; e.textContent = chars[i % chars.length];
+    const ang = (-90 + (Math.random() * 140 - 70)) * Math.PI / 180, d = 60 + Math.random() * 60;
+    e.style.setProperty("--x", Math.cos(ang) * d + "px"); e.style.setProperty("--y", Math.sin(ang) * d + "px");
+    e.style.left = 45 + Math.random() * 10 + "%"; e.style.top = 30 + Math.random() * 10 + "%"; e.style.animationDelay = i * 40 + "ms";
+    pet.appendChild(e); setTimeout(() => e.remove(), 1600);
+  }
+};
+const wake = () => { pet.classList.remove("sleep"); set("happy"); anim("stretch", 1200); say("هاااه… صحيت! 😄", 2200); later(() => { set("wave"); later(idle, 1800); }, 1300); };
+const touch = () => { lastAct = Date.now(); if (pet.classList.contains("sleep")) wake(); };
 
 // ===== السحب والضغط =====
 let dragging = false, sx = 0, sy = 0, lx = 0, ly = 0, moved = false;
@@ -50,14 +66,47 @@ pet.addEventListener("pointermove", e => {
   if (!dragging) return;
   const dx = e.screenX - lx, dy = e.screenY - ly;
   if (!moved && Math.hypot(e.screenX - sx, e.screenY - sy) < 5) return;
+  if (!moved) { pet.classList.add("held"); set("wave"); say("ويييي 😆", 0); }
   moved = true; lx = e.screenX; ly = e.screenY; if (dx || dy) S.move(dx, dy);
 });
 pet.addEventListener("pointerup", e => {
   if (!dragging) return; dragging = false;
   try { pet.releasePointerCapture(e.pointerId); } catch (_) {}
-  if (moved) { S.moved(); set("happy"); say("هنا أحسن؟", 1600); later(idle, 1800); }
+  sync();
+  pet.classList.remove("held");
+  if (moved) { S.moved(); set("happy"); anim("land", 600); say("هنا أحسن؟", 1600); later(idle, 1800); }
   else { touch(); togglePanel(); }
 });
+
+let tk = 0;
+pet.addEventListener("mouseenter", () => {
+  if (dragging || busy || pet.classList.contains("sleep") || Date.now() - tk < 6000) return; tk = Date.now();
+  anim("tickle", 700); if (Math.random() < .4 && bub.hidden) say(["هِهِ 😄", "تدغدغني!", "هلا 👋"][Math.random() * 3 | 0], 1500);
+});
+pet.addEventListener("contextmenu", e => { e.preventDefault(); stopTalk(); S.menu({ voice }); });
+
+// ===== الصوت: يتكلم بصوت ويندوز (يفضّل الأصوات العربية) =====
+let voice = true; try { voice = localStorage.getItem("sh_voice") !== "0"; } catch (_) {}
+const pickVoice = () => { const vs = speechSynthesis.getVoices(); return vs.find(v => /^ar[-_]SA/i.test(v.lang)) || vs.find(v => /^ar/i.test(v.lang)) || null; };
+let warnedNoAr = false;
+const clean = t => String(t || "").replace(/```[\s\S]*?```/g, " ").replace(/https?:\/\/\S+/g, " رابط ").replace(/[*_#>`|~\[\]()]/g, " ").replace(/\p{Extended_Pictographic}/gu, " ").replace(/\s+/g, " ").trim().slice(0, 600);
+const stopTalk = () => { try { speechSynthesis.cancel(); } catch (_) {} };
+const talk = t => {
+  if (!voice || !("speechSynthesis" in window)) return;
+  const txt = clean(t); if (!txt) return;
+  const v = pickVoice();
+  if (!v && /[\u0600-\u06FF]/.test(txt)) {
+    if (!warnedNoAr) { warnedNoAr = true; add("s", "🔇 ما لقيت صوت عربي في ويندوز — ثبّته من: الإعدادات ← الوقت واللغة ← الكلام ← إضافة أصوات ← العربية"); }
+    return;
+  }
+  stopTalk();
+  const u = new SpeechSynthesisUtterance(txt); if (v) u.voice = v; u.lang = v ? v.lang : "ar-SA"; u.rate = 1.02;
+  u.onstart = () => { set("present"); }; u.onend = () => { later(idle, 600); };
+  speechSynthesis.speak(u);
+};
+try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (_) {}
+const setVoice = v => { voice = !!v; try { localStorage.setItem("sh_voice", voice ? "1" : "0"); } catch (_) {} if (!voice) stopTalk(); const b = $("voiceTg"); if (b) { b.classList.toggle("on", voice); b.setAttribute("aria-checked", voice); } };
+S.onVoice(v => { setVoice(v); say(v ? "رجع صوتي 🔊" : "سكتّ 🤐", 1800); });
 
 // ===== اللوحة =====
 const showView = v => { $("vChat").hidden = v !== "chat"; $("vSet").hidden = v !== "set"; };
@@ -77,6 +126,8 @@ S.onOpenSettings(() => openPanel("set"));
 S.onWake(() => { set("wave"); say("هلا! 👋", 2000); later(idle, 2200); });
 
 // ===== الإعدادات =====
+$("voiceTg").onclick = () => setVoice(!voice);
+setVoice(voice);
 const planTag = async () => { const k = await S.hasKey(), t = $("planTag"); t.textContent = k ? "مشترك ⭐" : "مجاني"; t.classList.toggle("pro", k); };
 $("looks").addEventListener("click", e => { const b = e.target.closest(".lk"); if (b) S.setLook(b.dataset.look); });
 S.onLook(v => { applyLook(v); set("happy"); say(v === "face" ? "كذا أخف؟ 😄" : "رجعت كامل! 💪", 2200); later(idle, 2400); });
@@ -96,26 +147,26 @@ const add = (cls, text) => {
 };
 let busy = false;
 const grow = () => { inp.style.height = "auto"; inp.style.height = Math.min(90, inp.scrollHeight) + "px"; };
-inp.addEventListener("input", grow);
+inp.addEventListener("input", () => { grow(); if (!busy && pose !== "present") set("present"); pet.classList.add("listen"); clearTimeout(inp._t); inp._t = setTimeout(() => pet.classList.remove("listen"), 1500); });
 inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
 $("chips").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { inp.value = b.textContent; form.requestSubmit(); } });
 
 form.addEventListener("submit", async e => {
   e.preventDefault();
   const t = inp.value.trim(); if (!t || busy) return;
-  busy = true; $("send").disabled = true; touch();
+  busy = true; $("send").disabled = true; touch(); stopTalk();
   $("chips").hidden = true; add("u", t); inp.value = ""; grow();
   set("think"); status.textContent = "يفكّر…"; say("أفكّر…", 0);
   const r = await S.ask(t);
   busy = false; $("send").disabled = false; status.textContent = "جاهز";
   if (r.ok) {
-    add("a", r.reply); set("happy"); say(panel.hidden ? r.reply.slice(0, 160) : "", panel.hidden ? 6000 : 0); later(idle, 2600);
+    add("a", r.reply); set("happy"); anim("hop", 700); burst(["✦", "✧", "★", "✨"], 10); setTimeout(() => talk(r.reply), 500); say(panel.hidden ? r.reply.slice(0, 160) : "", panel.hidden ? 6000 : 0); later(idle, 2600);
   } else if (r.error === "free_daily") {
     const d = add("e", "خلصت رسائلك المجانية اليوم 😅 ترجع بكرة.");
     const b = document.createElement("button"); b.type = "button"; b.className = "go"; b.textContent = "مشترك؟ حط مفتاحك وكمّل بدون حد"; b.onclick = () => openPanel("set"); d.appendChild(b);
     set("back", "sad"); say("خلصت رسائل اليوم", 2600); later(idle, 3200);
   } else if (r.error) {
-    add("e", r.error); set("back", "sad"); say("صار خطأ 😔", 2600); later(idle, 3200);
+    add("e", r.error); set("back", "sad"); anim("shake", 600); say("صار خطأ 😔", 2600); later(idle, 3200);
   }
   inp.focus();
 });
@@ -140,20 +191,41 @@ S.onConfirmTimeout(() => say("ما رديت، فما سويتها", 2200));
 // تذكير أو كلام من البرنامج
 S.onSay(({ text, kind }) => {
   set(kind === "reminder" ? "wave" : "present"); pet.classList.add("hop");
-  say((kind === "reminder" ? "⏰ " : "") + text, 12000); setTimeout(() => pet.classList.remove("hop"), 700); later(idle, 12000);
+  say((kind === "reminder" ? "⏰ " : "") + text, 12000); talk(text); setTimeout(() => pet.classList.remove("hop"), 700); later(idle, 12000);
 });
 
-// ===== تصرفات عشوائية وهو فاضي =====
-const LINES = ["تبي شي؟ أنا هنا 😊", "اضغط عليّ وكلّمني", "Ctrl+Shift+Space وأجيك", "تذكّر تشرب ماء 💧", "أقدر أفتح لك أي برنامج", "اسحبني لأي مكان تبيه"];
-setInterval(() => {
-  if (busy || !panel.hidden || !bub.hidden || dragging) return;
-  const quiet = Date.now() - lastAct;
-  if (quiet > 4 * 60000) { if (!pet.classList.contains("sleep")) { set("happy", "sleep"); } return; }
-  const r = Math.random();
-  if (r < 0.25) { set("wave"); say(LINES[Math.random() * LINES.length | 0], 3500); later(idle, 3800); }
-  else if (r < 0.45) { pet.classList.add("hop"); setTimeout(() => pet.classList.remove("hop"), 700); }
-  else if (r < 0.55) { set("think"); later(idle, 4000); }
-}, 28000);
+// ===== تصرفات عشوائية وهو فاضي (كل ١٢–٢٢ ثانية) =====
+const LINES = ["تبي شي؟ أنا هنا 😊", "اضغط عليّ وكلّمني", "Ctrl+Shift+Space وأجيك", "تذكّر تشرب ماء 💧", "أقدر أفتح لك أي برنامج", "اسحبني لأي مكان تبيه", "كلك يمين عليّ وتشوف خيارات"];
+const ACTS = [
+  () => { set("wave"); say(LINES[Math.random() * LINES.length | 0], 3500); later(idle, 3800); },
+  () => { anim("hop", 700); burst(["✦", "✧"], 5); },
+  () => { set("happy"); anim("dance", 2400); burst(["♪", "♫", "♪"], 6); say("♪ ♫", 2000); later(idle, 2600); },
+  () => { anim("spin", 1000); },
+  () => { set("think"); say(["أفكّر في شي… 🤔", "همم…", "وش نسوي اليوم؟"][Math.random() * 3 | 0], 3000); later(idle, 3600); },
+  () => { anim("peek", 2600); },
+  () => { walk(); },
+  () => { burst(["✦", "★", "✧", "✨"], 12); anim("glow", 1500); },
+  () => { set("sleep"); say("هااااا 🥱", 1800); later(idle, 2200); },
+  () => { anim("lookaround", 2600); },
+];
+let walking = false;
+const walk = () => {
+  if (walking) return; walking = true; const dir = Math.random() < .5 ? -1 : 1; let n = 0;
+  set("present"); fig.style.setProperty("--fx", dir < 0 ? "1" : "-1"); pet.classList.add("walk");
+  const step = () => {
+    n++; S.move(dir * 6, 0);
+    if (n < 28) setTimeout(step, 70);
+    else { pet.classList.remove("walk"); fig.style.removeProperty("--fx"); S.moved(); walking = false; set("happy"); later(idle, 1500); }
+  };
+  step();
+};
+const tick = () => {
+  setTimeout(tick, 12000 + Math.random() * 10000);
+  if (busy || !panel.hidden || !bub.hidden || dragging || walking) return;
+  if (Date.now() - lastAct > 4 * 60000) { if (!pet.classList.contains("sleep")) { set("sleep", "sleep"); say("تصبح على خير… 😴", 2500); } return; }
+  ACTS[Math.random() * ACTS.length | 0]();
+};
+setTimeout(tick, 9000);
 
 // البداية: أول مرة يسألك تبيه كامل ولا وجه بس
 S.getLook().then(v => {
