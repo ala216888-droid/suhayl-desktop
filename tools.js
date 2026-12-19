@@ -86,10 +86,16 @@ const DEFS = [
   fn("reminder", "يذكّر المستخدم بعد عدد دقائق (حتى 24 ساعة)", { minutes: { type: "number" }, text: { type: "string" } }, ["minutes", "text"]),
   fn("copy_text", "ينسخ نص للحافظة", { text: { type: "string" } }, ["text"]),
   fn("lock_pc", "يقفل الجهاز — يطلب موافقة"),
+  fn("what_am_i_doing", "يعرف البرنامج والنافذة المفتوحة قدام المستخدم الحين"),
+  fn("look_at_screen", "يشوف صورة شاشة المستخدم الحين (لما يقول شوف شاشتي / وش هذا / ساعدني في اللي قدامي) — يستأذن أول مرة"),
+  fn("paste_text", "يلصق نص في البرنامج المفتوح قدام المستخدم (رد، إيميل، كود…) — يستأذن أول", { text: { type: "string" } }, ["text"]),
+  fn("add_task", "يضيف مهمة لقائمة مهام المستخدم، ويذكّره فيها بعد دقائق إذا حدد وقت", { text: { type: "string" }, minutes: { type: "number", description: "بعد كم دقيقة يذكّره (اختياري)" } }, ["text"]),
+  fn("list_tasks", "يعرض مهام المستخدم"),
+  fn("complete_task", "يعلّم مهمة إنها خلصت (بالرقم أو النص)", { id: { type: "string" } }, ["id"]),
 ];
 
 // ينفّذ أداة. confirm(text) ترجع Promise<boolean> من واجهة سهيل. notify(text) يخلي سهيل يقول شي.
-async function run(name, a, { confirm, notify }) {
+async function run(name, a, { confirm, notify, aware, win, screenOk }) {
   a = a || {};
   switch (name) {
     case "open_app": {
@@ -154,6 +160,24 @@ async function run(name, a, { confirm, notify }) {
       if (!(await confirm("أقفل الجهاز الحين؟"))) return { ok: false, error: "المستخدم رفض" };
       execFile("rundll32.exe", ["user32.dll,LockWorkStation"], { windowsHide: true }); return { ok: true };
     }
+    case "what_am_i_doing": {
+      const c = aware.current(); if (!c.app) return { ok: false, error: "ما أقدر أعرف البرنامج المفتوح الحين" };
+      return { ok: true, app: aware.nice(c.app), window_title: c.title };
+    }
+    case "look_at_screen": {
+      if (!screenOk.v) { if (!(await confirm("أشوف شاشتك عشان أساعدك؟ (الصورة تروح لسهيل بس)"))) return { ok: false, error: "المستخدم رفض" }; screenOk.v = true; }
+      const img = await aware.screenshot(); notify("📸 شفت شاشتك", "info");
+      return { ok: true, image: img, note: "صورة الشاشة مرفقة في الرسالة اللي بعدها" };
+    }
+    case "paste_text": {
+      const t = String(a.text || ""); if (!t.trim()) return { ok: false, error: "النص فاضي" };
+      const c = aware.current();
+      if (!(await confirm(`ألصق النص في ${c.app ? aware.nice(c.app) : "البرنامج المفتوح"}؟\n«${t.slice(0, 80)}${t.length > 80 ? "…" : ""}»`))) return { ok: false, error: "المستخدم رفض" };
+      const ok = await aware.paste(win, t); return ok ? { ok: true } : { ok: false, error: "ما قدرت ألصق — النص منسوخ، الصقه بنفسك بـ Ctrl+V" };
+    }
+    case "add_task": { const t = aware.tasks.add(a.text, a.minutes); notify("", "tasks"); return { ok: true, task: t }; }
+    case "list_tasks": { const l = aware.tasks.list(); return { ok: true, tasks: l.map(t => ({ id: t.id, text: t.text, done: t.done, due: t.due ? new Date(t.due).toLocaleString("ar-SA") : null })) }; }
+    case "complete_task": { const t = aware.tasks.done(String(a.id || "")); notify("", "tasks"); return t ? { ok: true, task: t.text } : { ok: false, error: "ما لقيت المهمة" }; }
   }
   return { ok: false, error: "أداة غير معروفة" };
 }
@@ -162,7 +186,7 @@ async function run(name, a, { confirm, notify }) {
 const LABEL = (name, a = {}) => ({
   open_app: `أفتح ${(APPS[a.name] || {}).n || "البرنامج"}…`, open_url: "أفتح الموقع…", web_search: "أدوّر في قوقل…", youtube_search: "أفتح يوتيوب…",
   open_folder: "أفتح المجلد…", find_files: "أدوّر على الملف…", open_file: "أفتح الملف…", create_note: "أكتب الملاحظة…",
-  system_info: "أشيّك على جهازك…", volume: "أضبط الصوت…", media: "أتحكم بالتشغيل…", reminder: "أحط لك تذكير…", copy_text: "نسخت!", lock_pc: "أقفل الجهاز…",
+  system_info: "أشيّك على جهازك…", what_am_i_doing: "أشوف وش تسوي…", look_at_screen: "أشوف شاشتك… 👀", paste_text: "ألصق النص…", add_task: "أضيف المهمة…", list_tasks: "أشوف مهامك…", complete_task: "أعلّمها خلصت ✓", volume: "أضبط الصوت…", media: "أتحكم بالتشغيل…", reminder: "أحط لك تذكير…", copy_text: "نسخت!", lock_pc: "أقفل الجهاز…",
 }[name] || "أشتغل…");
 
 module.exports = { DEFS, run, LABEL, APPS };

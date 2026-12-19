@@ -4,6 +4,8 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, screen, safeStorage, globalShor
 const path = require("path");
 const fs = require("fs");
 const tools = require("./tools");
+const aware = require("./aware");
+const screenOk = { v: false };   // يستأذن قبل أول صورة للشاشة في كل تشغيل
 
 const API = "https://api.suhaylai.com/functions/v1/suhayl-api/v1/chat/completions";
 const W = 400, H = 560;
@@ -42,6 +44,9 @@ const SYSTEM = `أنت «سهيل»، مساعد ذكي عربي تعيش على
 - إذا طلب شي ما تقدر عليه بالأدوات (مثل حذف ملفات أو تشغيل أوامر أو تثبيت برامج) اعتذر بلطف واقترح بديل.
 - لفتح ملف: دوّر عليه بـ find_files أول، وبعدها افتحه بالمسار اللي رجع.
 - لا تطلب ولا تحفظ كلمات مرور أو بيانات بنكية.
+- تعرف البرنامج المفتوح قدام المستخدم (مكتوب تحت). إذا سأل عن شي في شاشته («وش هذا»، «شوف شاشتي»، «ساعدني في اللي قدامي»، «صحح الخطأ») استخدم look_at_screen.
+- إذا طلب تكتب له رد أو نص يحطه في البرنامج المفتوح: اكتبه وبعدها paste_text.
+- المهام: add_task / list_tasks / complete_task. إذا قال «ذكّرني» أو «عندي مهمة» أضفها.
 الوقت الحين: ${"{{NOW}}"}.`;
 
 // ===== النافذة =====
@@ -115,6 +120,14 @@ ipcMain.on("menu", (_e, st) => {
 });
 ipcMain.handle("has-key", () => !!getKey());
 ipcMain.handle("get-look", () => getLook());
+// المهام
+ipcMain.handle("tasks-get", () => aware.tasks.list());
+ipcMain.handle("tasks-add", (_e, t) => { aware.tasks.add(t && t.text, t && t.minutes); return aware.tasks.list(); });
+ipcMain.handle("tasks-toggle", (_e, id) => { const t = aware.tasks.list().find(x => x.id === id); aware.tasks.done(id, !(t && t.done)); return aware.tasks.list(); });
+ipcMain.handle("tasks-del", (_e, id) => { aware.tasks.del(id); return aware.tasks.list(); });
+// الانتباه للبرنامج المفتوح (يقدر يطفيه)
+ipcMain.on("aware-set", (_e, v) => { const c = readCfg(); c.aware = !!v; writeCfg(c); if (v) startAware(); else aware.stopWatch(); });
+ipcMain.handle("aware-get", () => readCfg().aware !== false);
 ipcMain.on("set-look", (_e, v) => setLook(v));
 ipcMain.handle("set-key", (_e, k) => {
   k = String(k || "").trim();
@@ -129,7 +142,11 @@ const confirm = text => new Promise(res => {
   const id = ++pid; pending.set(id, res); send("confirm", { id, text });
   setTimeout(() => { if (pending.has(id)) { pending.delete(id); res(false); send("confirm-timeout", { id }); } }, 60000);
 });
-const notify = (text, kind) => { if (win && !win.isVisible()) win.showInactive(); send("say", { text, kind }); };
+const notify = (text, kind) => {
+  if (kind === "tasks") { send("tasks", aware.tasks.list()); return; }
+  if (kind === "info") { send("say", { text, kind }); return; }
+  if (win && !win.isVisible()) win.showInactive(); send("say", { text, kind });
+};
 
 async function callAI(messages) {
   // بدون مفتاح = مجاني بحد يومي، ومع مفتاح المشترك = بدون حد يومي وردود أطول
@@ -152,7 +169,9 @@ ipcMain.handle("ask", async (_e, text) => {
   busy = true;
   try {
     history.push({ role: "user", content: text }); history = history.slice(-16);
-    const sys = { role: "system", content: SYSTEM.replace("{{NOW}}", new Date().toLocaleString("ar-SA", { dateStyle: "full", timeStyle: "short" })) };
+    const cw = aware.current(), open = aware.tasks.list().filter(t => !t.done).slice(-8);
+    const ctx = (cw.app ? `\nالمستخدم الحين في: ${aware.nice(cw.app)} — «${cw.title}»` : "") + (open.length ? `\nمهامه المفتوحة: ${open.map(t => t.text).join(" · ")}` : "");
+    const sys = { role: "system", content: SYSTEM.replace("{{NOW}}", new Date().toLocaleString("ar-SA", { dateStyle: "full", timeStyle: "short" })) + ctx };
     const convo = [...history];
     for (let step = 0; step < 6; step++) {
       const m = await callAI([sys, ...convo]);
@@ -166,8 +185,10 @@ ipcMain.handle("ask", async (_e, text) => {
       for (const c of calls) {
         let a = {}; try { a = JSON.parse(c.function.arguments || "{}"); } catch (e) {}
         send("doing", { text: tools.LABEL(c.function.name, a), tool: c.function.name });
-        let res; try { res = await tools.run(c.function.name, a, { confirm, notify }); } catch (e) { res = { ok: false, error: String(e.message || e).slice(0, 200) }; }
+        let res; try { res = await tools.run(c.function.name, a, { confirm, notify, aware, win, screenOk }); } catch (e) { res = { ok: false, error: String(e.message || e).slice(0, 200) }; }
+        const img = res && res.image; if (img) delete res.image;
         convo.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(res).slice(0, 6000) });
+        if (img) convo.push({ role: "user", content: [{ type: "text", text: "هذي صورة شاشتي الحين:" }, { type: "image_url", image_url: { url: img } }] });
       }
     }
     return { ok: true, reply: "خلصت 👍" };
@@ -187,11 +208,20 @@ ipcMain.handle("ask", async (_e, text) => {
 
 // ===== التشغيل =====
 app.on("second-instance", () => { if (win) { win.showInactive(); send("wake"); } });
+let lastHint = 0;
+function startAware() {
+  aware.startWatch((c, changed) => {
+    send("ctx", { app: aware.nice(c.app), title: c.title });
+    if (changed && !busy && Date.now() - lastHint > 3 * 60000 && Math.random() < .35) { const h = aware.hint(c); if (h) { lastHint = Date.now(); send("say", { text: h, kind: "hint" }); } }
+  });
+}
 app.whenReady().then(() => {
   createWindow(); buildTray();
+  aware.initTasks(readCfg, writeCfg, t => { if (win && !win.isVisible()) win.showInactive(); send("say", { text: t.text, kind: "reminder" }); send("tasks", aware.tasks.list()); });
+  if (readCfg().aware !== false) startAware();
   globalShortcut.register("CommandOrControl+Shift+Space", () => { if (!win.isVisible()) win.showInactive(); send("open-chat"); });
   // أول تشغيل: يشتغل مع ويندوز تلقائياً (يقدر يطفيه من القائمة)
   const c = readCfg(); if (!c.firstRun) { c.firstRun = Date.now(); writeCfg(c); app.setLoginItemSettings({ openAtLogin: true }); }
 });
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("will-quit", () => { globalShortcut.unregisterAll(); aware.stopWatch(); });
 app.on("window-all-closed", () => {});  // يبقى شغال في الخلفية جنب الساعة
