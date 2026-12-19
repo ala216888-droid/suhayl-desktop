@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("suhayl", {
   focus: () => ipcRenderer.send("focus"),
   move: (dx, dy) => ipcRenderer.send("move", { dx, dy }),
   moved: () => ipcRenderer.send("moved"),
+  fit: () => ipcRenderer.send("fit"),
   hide: () => ipcRenderer.send("hide"),
   clear: () => ipcRenderer.send("clear"),
   openKeys: () => ipcRenderer.send("open-keys"),

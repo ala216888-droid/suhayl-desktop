@@ -102,6 +102,15 @@ ipcMain.on("move", (_e, d) => {
   nx = Math.max(wa.x - W + 160, Math.min(wa.x + wa.width - 160, nx)); ny = Math.max(wa.y - H + 220, Math.min(wa.y + wa.height - H + 20, ny));
   win.setPosition(nx, ny);
 });
+// لما تنفتح المحادثة: نتأكد إن النافذة كلها داخل الشاشة (لو سهيل فوق، ينزل شوي عشان تبان اللوحة)
+ipcMain.on("fit", () => {
+  if (!win) return; const [x, y] = win.getPosition();
+  const wa = screen.getDisplayNearestPoint({ x: x + W / 2, y: y + H - 100 }).workArea;
+  const nx = Math.max(wa.x, Math.min(wa.x + wa.width - W, x)), ny = Math.max(wa.y, Math.min(wa.y + wa.height - H, y));
+  if (nx === x && ny === y) return;
+  const steps = 10; let i = 0;
+  const t = setInterval(() => { i++; const k = 1 - Math.pow(1 - i / steps, 3); win.setPosition(Math.round(x + (nx - x) * k), Math.round(y + (ny - y) * k)); if (i >= steps) { clearInterval(t); const c = readCfg(); c.x = nx; c.y = ny; writeCfg(c); } }, 16);
+});
 ipcMain.on("moved", () => { if (!win) return; const [x, y] = win.getPosition(); const c = readCfg(); c.x = x; c.y = y; writeCfg(c); });
 ipcMain.on("hide", () => win && win.hide());
 ipcMain.on("menu", (_e, st) => {
