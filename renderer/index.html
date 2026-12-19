@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'">
+<title>سهيل</title>
+<link rel="stylesheet" href="rig.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="stage">
+  <!-- لوحة المحادثة -->
+  <section class="panel hit" id="panel" hidden>
+    <header class="ph">
+      <img src="mascot/avatar.webp" alt="" class="pav">
+      <div class="pt"><b>سهيل</b><small id="status">جاهز</small></div>
+      <button type="button" class="ib" id="btnClear" title="محادثة جديدة" aria-label="محادثة جديدة"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" class="ib" id="btnSet" title="الإعدادات" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button type="button" class="ib" id="btnClose" title="سكّر" aria-label="سكّر"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </header>
+
+    <div class="view" id="vChat">
+      <div class="msgs" id="msgs">
+        <div class="hello">هلا! أنا سهيل 👋<br>قل لي وش تبي وأنا أسويه على جهازك.</div>
+        <div class="chips" id="chips">
+          <button type="button">افتح الآلة الحاسبة</button>
+          <button type="button">كم باقي مساحة في جهازي؟</button>
+          <button type="button">ذكّرني أشرب ماء بعد ٣٠ دقيقة</button>
+          <button type="button">وقّف الأغنية</button>
+          <button type="button">افتح مجلد التنزيلات</button>
+        </div>
+      </div>
+      <form class="comp" id="form">
+        <textarea id="inp" rows="1" maxlength="1500" placeholder="قل لسهيل وش يسوي…" aria-label="رسالتك"></textarea>
+        <button type="submit" class="send" id="send" aria-label="أرسل"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </form>
+    </div>
+
+    <div class="view" id="vSet" hidden>
+      <div class="set">
+        <h3>مفتاح سهيل</h3>
+        <p>البرنامج يحتاج مفتاح API من حسابك في منصة سهيل (للمشتركين). تلقاه في المنصة: <b>الموصلات ← API للمطورين</b>.</p>
+        <input type="password" id="key" placeholder="shl_…" autocomplete="off" spellcheck="false" dir="ltr">
+        <div class="row"><button type="button" class="pri" id="saveKey">حفظ</button><button type="button" class="sec" id="getKey">افتح المنصة</button><button type="button" class="sec" id="delKey">حذف المفتاح</button></div>
+        <p class="msg" id="keyMsg" role="status"></p>
+        <p class="note">🔒 المفتاح محفوظ مشفّر على جهازك ويروح بس لسيرفر سهيل.</p>
+        <h3>وش يقدر يسوي؟</h3>
+        <ul class="caps">
+          <li>يفتح برامج: الحاسبة، المفكرة، Word، Excel، Chrome، الإعدادات…</li>
+          <li>يفتح مواقع ويدوّر في قوقل ويوتيوب</li>
+          <li>يدوّر على ملفاتك ويفتحها <em>(يستأذنك أول)</em></li>
+          <li>يكتب ملاحظات <em>(يستأذنك أول)</em></li>
+          <li>يرفع ويخفض الصوت ويتحكم بالأغاني</li>
+          <li>يحط تذكيرات ويعطيك معلومات جهازك</li>
+        </ul>
+        <p class="note">ما يحذف ملفات، وما يشغّل أوامر أو برامج غريبة. <b>Ctrl+Shift+Space</b> يفتح المحادثة من أي مكان.</p>
+        <button type="button" class="sec wide" id="backChat">رجوع للمحادثة</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- فقاعة الكلام والموافقة -->
+  <div class="bub hit" id="bub" hidden></div>
+
+  <!-- الشخصية -->
+  <div class="pet hit" id="pet" title="اضغط عشان تكلمني — اسحبني عشان تحركني"><div class="fig" id="fig"></div><div class="zz" id="zz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></div></div>
+</div>
+<script src="rig.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

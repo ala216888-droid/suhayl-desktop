@@ -1,0 +1,163 @@
+// سهيل على سطح المكتب — النافذة الشفافة، الأيقونة جنب الساعة، الاتصال بسهيل، وتنفيذ الأوامر
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, safeStorage, globalShortcut, nativeImage, shell } = require("electron");
+const path = require("path");
+const fs = require("fs");
+const tools = require("./tools");
+
+const API = "https://api.suhaylai.com/functions/v1/suhayl-api/v1/chat/completions";
+const W = 400, H = 560;
+
+if (!app.requestSingleInstanceLock()) { app.quit(); }
+app.setAppUserModelId("com.suhaylai.desktop");
+
+let win = null, tray = null, history = [], busy = false;
+const pending = new Map(); let pid = 0;
+
+// ===== الإعدادات (المفتاح مشفّر بتشفير ويندوز) =====
+const CFG = () => path.join(app.getPath("userData"), "config.json");
+const readCfg = () => { try { return JSON.parse(fs.readFileSync(CFG(), "utf8")); } catch (e) { return {}; } };
+const writeCfg = c => { fs.mkdirSync(path.dirname(CFG()), { recursive: true }); fs.writeFileSync(CFG(), JSON.stringify(c)); };
+const getKey = () => {
+  const c = readCfg(); if (!c.key) return "";
+  try { return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(Buffer.from(c.key, "base64")) : ""; } catch (e) { return ""; }
+};
+const setKey = k => {
+  const c = readCfg();
+  if (!k) delete c.key;
+  else if (safeStorage.isEncryptionAvailable()) c.key = safeStorage.encryptString(k).toString("base64");
+  else return false;
+  writeCfg(c); return true;
+};
+
+const SYSTEM = `أنت «سهيل»، مساعد ذكي عربي تعيش على سطح مكتب المستخدم في ويندوز. تكلّم بلهجة خليجية خفيفة، ردود قصيرة وودودة (سطر أو سطرين غالباً).
+تقدر تتحكم بالجهاز بالأدوات المتاحة فقط: تفتح برامج ومواقع ومجلدات، تدوّر على الملفات، تسوي ملاحظات، تضبط الصوت والأغاني، تحط تذكيرات، وتعطي معلومات الجهاز.
+- نفّذ الأمر مباشرة إذا كان واضح، وبعدها قل وش سويت بجملة قصيرة.
+- لا تخترع نتائج: إذا الأداة رجعت خطأ قل للمستخدم بصراحة.
+- إذا طلب شي ما تقدر عليه بالأدوات (مثل حذف ملفات أو تشغيل أوامر أو تثبيت برامج) اعتذر بلطف واقترح بديل.
+- لفتح ملف: دوّر عليه بـ find_files أول، وبعدها افتحه بالمسار اللي رجع.
+- لا تطلب ولا تحفظ كلمات مرور أو بيانات بنكية.
+الوقت الحين: ${"{{NOW}}"}.`;
+
+// ===== النافذة =====
+function createWindow() {
+  const wa = screen.getPrimaryDisplay().workArea, c = readCfg();
+  const x = Number.isFinite(c.x) ? c.x : wa.x + wa.width - W - 16, y = Number.isFinite(c.y) ? c.y : wa.y + wa.height - H;
+  win = new BrowserWindow({
+    width: W, height: H, x, y, frame: false, transparent: true, resizable: false, maximizable: false, fullscreenable: false,
+    alwaysOnTop: true, skipTaskbar: true, hasShadow: false, backgroundColor: "#00000000", show: false, title: "سهيل",
+    icon: path.join(__dirname, "renderer", "icon.png"),
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
+  });
+  win.setAlwaysOnTop(true, "floating");
+  win.setIgnoreMouseEvents(true, { forward: true });   // الأجزاء الشفافة ما تمسك الماوس
+  win.loadFile(path.join(__dirname, "renderer", "index.html"));
+  win.once("ready-to-show", () => win.showInactive());
+  // ما نسمح بفتح نوافذ أو التنقل لمواقع داخل نافذة سهيل
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
+  win.webContents.on("will-navigate", e => e.preventDefault());
+}
+
+function toggle() { if (!win) return; if (win.isVisible()) win.hide(); else { win.showInactive(); send("wake"); } }
+const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
+
+function buildTray() {
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "renderer", "tray.png")));
+  const login = app.getLoginItemSettings().openAtLogin;
+  tray.setToolTip("سهيل");
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "إظهار / إخفاء سهيل", click: toggle },
+    { label: "كلّم سهيل  (Ctrl+Shift+Space)", click: () => { win.showInactive(); send("open-chat"); } },
+    { label: "الإعدادات", click: () => { win.show(); send("open-settings"); } },
+    { type: "separator" },
+    { label: "يشتغل مع تشغيل ويندوز", type: "checkbox", checked: login, click: m => app.setLoginItemSettings({ openAtLogin: m.checked }) },
+    { label: "افتح منصة سهيل", click: () => shell.openExternal("https://suhaylai.com") },
+    { type: "separator" },
+    { label: "خروج", click: () => app.quit() },
+  ]));
+  tray.on("click", toggle);
+}
+
+// ===== IPC =====
+ipcMain.on("mouse", (_e, inside) => { if (win) win.setIgnoreMouseEvents(!inside, { forward: true }); });
+ipcMain.on("focus", () => { if (win) win.focus(); });
+ipcMain.on("move", (_e, d) => {
+  if (!win || !d) return; const [x, y] = win.getPosition();
+  const nx = Math.round(x + (+d.dx || 0)), ny = Math.round(y + (+d.dy || 0)); win.setPosition(nx, ny);
+});
+ipcMain.on("moved", () => { if (!win) return; const [x, y] = win.getPosition(); const c = readCfg(); c.x = x; c.y = y; writeCfg(c); });
+ipcMain.on("hide", () => win && win.hide());
+ipcMain.handle("has-key", () => !!getKey());
+ipcMain.handle("set-key", (_e, k) => {
+  k = String(k || "").trim();
+  if (k && !/^shl_[A-Za-z0-9_-]{10,}$/.test(k)) return { ok: false, error: "المفتاح لازم يبدأ بـ shl_" };
+  return setKey(k) ? { ok: true } : { ok: false, error: "التشفير مو متاح على هذا الجهاز" };
+});
+ipcMain.on("confirm-answer", (_e, { id, yes }) => { const r = pending.get(id); if (r) { pending.delete(id); r(!!yes); } });
+ipcMain.on("clear", () => { history = []; });
+ipcMain.on("open-keys", () => shell.openExternal("https://suhaylai.com"));
+
+const confirm = text => new Promise(res => {
+  const id = ++pid; pending.set(id, res); send("confirm", { id, text });
+  setTimeout(() => { if (pending.has(id)) { pending.delete(id); res(false); send("confirm-timeout", { id }); } }, 60000);
+});
+const notify = (text, kind) => { if (win && !win.isVisible()) win.showInactive(); send("say", { text, kind }); };
+
+async function callAI(messages) {
+  const key = getKey(); if (!key) throw Object.assign(new Error("no_key"), { code: "no_key" });
+  const r = await fetch(API, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+    body: JSON.stringify({ messages, tools: tools.DEFS, tool_choice: "auto", max_tokens: 700, temperature: 0.4 }),
+    signal: AbortSignal.timeout(60000),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error((j.error && j.error.message) || "http " + r.status); e.code = (j.error && j.error.code) || r.status; throw e; }
+  return j.choices && j.choices[0] && j.choices[0].message;
+}
+
+ipcMain.handle("ask", async (_e, text) => {
+  text = String(text || "").trim().slice(0, 1500); if (!text) return { ok: false };
+  if (busy) return { ok: false, error: "لحظة، أخلص اللي قبله" };
+  busy = true;
+  try {
+    history.push({ role: "user", content: text }); history = history.slice(-16);
+    const sys = { role: "system", content: SYSTEM.replace("{{NOW}}", new Date().toLocaleString("ar-SA", { dateStyle: "full", timeStyle: "short" })) };
+    const convo = [...history];
+    for (let step = 0; step < 6; step++) {
+      const m = await callAI([sys, ...convo]);
+      if (!m) throw new Error("empty");
+      const calls = Array.isArray(m.tool_calls) ? m.tool_calls.slice(0, 4) : [];
+      if (!calls.length) {
+        const reply = String(m.content || "").trim() || "تم.";
+        history.push({ role: "assistant", content: reply }); return { ok: true, reply };
+      }
+      convo.push({ role: "assistant", content: m.content || "", tool_calls: calls });
+      for (const c of calls) {
+        let a = {}; try { a = JSON.parse(c.function.arguments || "{}"); } catch (e) {}
+        send("doing", { text: tools.LABEL(c.function.name, a), tool: c.function.name });
+        let res; try { res = await tools.run(c.function.name, a, { confirm, notify }); } catch (e) { res = { ok: false, error: String(e.message || e).slice(0, 200) }; }
+        convo.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(res).slice(0, 6000) });
+      }
+    }
+    return { ok: true, reply: "خلصت 👍" };
+  } catch (e) {
+    const code = e.code;
+    const msg = code === "no_key" ? "no_key"
+      : code === 401 || code === "invalid_api_key" ? "المفتاح غلط أو ملغي — حط مفتاح جديد من الإعدادات"
+      : code === 429 || code === "rate_limit" ? "خلص حدّك الشهري من الرسائل"
+      : e.name === "TimeoutError" ? "سهيل تأخر بالرد، جرّب مرة ثانية"
+      : "صار خطأ في الاتصال، تأكد من النت";
+    if (history.length && history[history.length - 1].role === "user") history.pop();
+    return { ok: false, error: msg };
+  } finally { busy = false; }
+});
+
+// ===== التشغيل =====
+app.on("second-instance", () => { if (win) { win.showInactive(); send("wake"); } });
+app.whenReady().then(() => {
+  createWindow(); buildTray();
+  globalShortcut.register("CommandOrControl+Shift+Space", () => { if (!win.isVisible()) win.showInactive(); send("open-chat"); });
+  // أول تشغيل: يشتغل مع ويندوز تلقائياً (يقدر يطفيه من القائمة)
+  const c = readCfg(); if (!c.firstRun) { c.firstRun = Date.now(); writeCfg(c); app.setLoginItemSettings({ openAtLogin: true }); }
+});
+app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("window-all-closed", () => {});  // يبقى شغال في الخلفية جنب الساعة

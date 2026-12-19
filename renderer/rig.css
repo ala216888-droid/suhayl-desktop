@@ -1,0 +1,17 @@
+
+.rg{filter:drop-shadow(0 0 14px rgba(45,212,191,.35));animation:rgAura 3.2s ease-in-out infinite}
+@keyframes rgAura{50%{filter:drop-shadow(0 0 28px rgba(45,212,191,.65))}}
+.rg-breathe{animation:rgBreathe 3.6s ease-in-out infinite}@keyframes rgBreathe{50%{transform:scale(1.012,1.018)}}
+.rg-tilt{animation:rgTilt 4.8s ease-in-out infinite}@keyframes rgTilt{0%,100%{transform:rotate(0)}30%{transform:rotate(-3.5deg)}65%{transform:rotate(2.5deg)}}
+.rg-nod{animation:rgNod 3.4s ease-in-out infinite}@keyframes rgNod{0%,100%{transform:rotate(0)}40%{transform:rotate(4deg)}55%{transform:rotate(3deg)}}
+.rg-wave{animation:rgWave 1.6s ease-in-out infinite}@keyframes rgWave{0%,100%{transform:rotate(0)}25%{transform:rotate(14deg)}50%{transform:rotate(-4deg)}75%{transform:rotate(12deg)}}
+.rg-lift{animation:rgLift 3s ease-in-out infinite}@keyframes rgLift{0%,100%{transform:rotate(0)}50%{transform:rotate(-7deg)}}
+.rg-lid{position:absolute;border-radius:50%;background:linear-gradient(#2E525A,#1B3238);box-shadow:inset 0 -2px 0 rgba(94,234,212,.75);transform:scaleY(0);transform-origin:50% 0;animation:rgBlink 4.6s infinite}
+@keyframes rgBlink{0%,90%,100%{transform:scaleY(0)}93%,95%{transform:scaleY(1.05)}}
+.rg-star{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0,rgba(94,234,212,.6) 28%,rgba(45,212,191,0) 66%);mix-blend-mode:screen;animation:rgStar 2.4s ease-in-out infinite}
+@keyframes rgStar{0%,100%{opacity:.15;transform:scale(.6) rotate(0)}50%{opacity:1;transform:scale(1.25) rotate(45deg)}}
+.rg-spark{position:absolute;width:6px;height:6px;border-radius:50%;background:#A7F3EA;box-shadow:0 0 8px #2DD4BF;opacity:0;animation:rgSpark 2.8s ease-out infinite}
+@keyframes rgSpark{0%{opacity:0;transform:translate(0,0) scale(.6)}15%{opacity:1}100%{opacity:0;transform:translate(10px,-46px) scale(.2)}}
+.rg-bounce{animation:rgBounce 2.2s ease-in-out infinite,rgAura 3.2s ease-in-out infinite}@keyframes rgBounce{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(-10px) scale(1.02,.98)}60%{transform:translateY(0) scale(1.03,.97)}}
+
+.rg img{user-select:none;-webkit-user-drag:none;pointer-events:none}
