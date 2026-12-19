@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld("suhayl", {
   getLook: () => ipcRenderer.invoke("get-look"),
   setLook: v => ipcRenderer.send("set-look", v),
   onLook: on("look"),
+  menu: st => ipcRenderer.send("menu", st),
+  onVoice: on("voice"),
   setKey: k => ipcRenderer.invoke("set-key", k),
   mouse: inside => ipcRenderer.send("mouse", !!inside),
   focus: () => ipcRenderer.send("focus"),

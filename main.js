@@ -91,10 +91,28 @@ ipcMain.on("mouse", (_e, inside) => { if (win) win.setIgnoreMouseEvents(!inside,
 ipcMain.on("focus", () => { if (win) win.focus(); });
 ipcMain.on("move", (_e, d) => {
   if (!win || !d) return; const [x, y] = win.getPosition();
-  const nx = Math.round(x + (+d.dx || 0)), ny = Math.round(y + (+d.dy || 0)); win.setPosition(nx, ny);
+  let nx = Math.round(x + (+d.dx || 0)), ny = Math.round(y + (+d.dy || 0));
+  // ما نخليه يطلع برا الشاشة (لو يمشي لحاله أو انسحب بعيد)
+  const wa = screen.getDisplayNearestPoint({ x: nx + W / 2, y: ny + H / 2 }).workArea;
+  nx = Math.max(wa.x - W + 160, Math.min(wa.x + wa.width - 160, nx)); ny = Math.max(wa.y - H + 220, Math.min(wa.y + wa.height - H + 20, ny));
+  win.setPosition(nx, ny);
 });
 ipcMain.on("moved", () => { if (!win) return; const [x, y] = win.getPosition(); const c = readCfg(); c.x = x; c.y = y; writeCfg(c); });
 ipcMain.on("hide", () => win && win.hide());
+ipcMain.on("menu", (_e, st) => {
+  const look = getLook() || "full", voiceOn = !(st && st.voice === false);
+  Menu.buildFromTemplate([
+    { label: "كلّم سهيل", click: () => send("open-chat") },
+    { label: "الإعدادات", click: () => send("open-settings") },
+    { type: "separator" },
+    { label: "الشخصية كاملة", type: "radio", checked: look === "full", click: () => setLook("full") },
+    { label: "الوجه بس", type: "radio", checked: look === "face", click: () => setLook("face") },
+    { label: "يتكلم بصوت", type: "checkbox", checked: voiceOn, click: m => send("voice", m.checked) },
+    { type: "separator" },
+    { label: "إخفاء سهيل  (يرجع من أيقونته جنب الساعة)", click: () => win && win.hide() },
+    { label: "خروج من البرنامج", click: () => app.quit() },
+  ]).popup({ window: win });
+});
 ipcMain.handle("has-key", () => !!getKey());
 ipcMain.handle("get-look", () => getLook());
 ipcMain.on("set-look", (_e, v) => setLook(v));
