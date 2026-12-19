@@ -118,3 +118,7 @@ button.wide{width:100%;margin-top:6px}
 @keyframes zzbreath{50%{transform:scale(1.02,1.04)}}
 .fx{position:absolute;font-style:normal;font-size:16px;color:#5EEAD4;text-shadow:0 0 8px #2DD4BF;pointer-events:none;animation:fx 1.4s ease-out both}
 @keyframes fx{0%{opacity:0;transform:translate(0,0) scale(.4)}20%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(1.1) rotate(90deg)}}
+/* وضع الوجه: التوهّج على الشكل نفسه مو على مربع */
+.face-clip .rg{animation-name:none;filter:none}
+.face-clip .rg.rg-bounce{animation:rgBounce 2.2s ease-in-out infinite}
+.pet.face .fig{filter:drop-shadow(0 0 12px rgba(45,212,191,.45))}
