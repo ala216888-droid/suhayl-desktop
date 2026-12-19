@@ -11,6 +11,9 @@ const API = "https://api.suhaylai.com/functions/v1/suhayl-api/v1/chat/completion
 const W = 400, H = 560;
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
+// أي خطأ غير متوقع ينكتب في السجل بدل ما يطلع للمستخدم نافذة خطأ
+process.on("uncaughtException", e => console.error("uncaught:", e && e.stack || e));
+process.on("unhandledRejection", e => console.error("unhandled:", e && e.stack || e));
 app.setAppUserModelId("com.suhaylai.desktop");
 
 let win = null, tray = null, history = [], busy = false;
@@ -69,6 +72,9 @@ function createWindow() {
 }
 
 function toggle() { if (!win) return; if (win.isVisible()) win.hide(); else { win.showInactive(); send("wake"); } }
+// تحريك آمن: نحوّل -0 و NaN لأرقام صحيحة (Math.round(-0.4) يرجع -0 وإلكترون يرفضه)
+const toInt = v => { v = Math.round(+v); return Number.isFinite(v) ? (v | 0) : 0; };
+const setPos = (x, y) => { if (!win || win.isDestroyed()) return; try { win.setPosition(toInt(x), toInt(y)); } catch (e) { console.warn("setPos", e.message); } };
 const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
 
 function buildTray() {
@@ -100,7 +106,7 @@ ipcMain.on("move", (_e, d) => {
   // ما نخليه يطلع برا الشاشة (لو يمشي لحاله أو انسحب بعيد)
   const wa = screen.getDisplayNearestPoint({ x: nx + W / 2, y: ny + H / 2 }).workArea;
   nx = Math.max(wa.x - W + 160, Math.min(wa.x + wa.width - 160, nx)); ny = Math.max(wa.y - H + 220, Math.min(wa.y + wa.height - H + 20, ny));
-  win.setPosition(nx, ny);
+  setPos(nx, ny);
 });
 // لما تنفتح المحادثة: نتأكد إن النافذة كلها داخل الشاشة (لو سهيل فوق، ينزل شوي عشان تبان اللوحة)
 ipcMain.on("fit", () => {
@@ -109,7 +115,7 @@ ipcMain.on("fit", () => {
   const nx = Math.max(wa.x, Math.min(wa.x + wa.width - W, x)), ny = Math.max(wa.y, Math.min(wa.y + wa.height - H, y));
   if (nx === x && ny === y) return;
   const steps = 10; let i = 0;
-  const t = setInterval(() => { i++; const k = 1 - Math.pow(1 - i / steps, 3); win.setPosition(Math.round(x + (nx - x) * k), Math.round(y + (ny - y) * k)); if (i >= steps) { clearInterval(t); const c = readCfg(); c.x = nx; c.y = ny; writeCfg(c); } }, 16);
+  const t = setInterval(() => { i++; const k = 1 - Math.pow(1 - i / steps, 3); setPos(x + (nx - x) * k, y + (ny - y) * k); if (i >= steps) { clearInterval(t); const c = readCfg(); c.x = nx; c.y = ny; writeCfg(c); } }, 16);
 });
 ipcMain.on("moved", () => { if (!win) return; const [x, y] = win.getPosition(); const c = readCfg(); c.x = x; c.y = y; writeCfg(c); });
 ipcMain.on("hide", () => win && win.hide());
