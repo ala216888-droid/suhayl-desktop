@@ -57,3 +57,4 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .link{text-align:right;padding:10px 4px;font-size:15px}.danger{color:#f87171}
 .ver{text-align:center;color:#56677a}
 code{background:#13202b;padding:1px 5px;border-radius:5px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translate(-50%,20px);max-width:88%;background:#1b2635;border:1px solid #2a5b57;color:#E6FFFA;padding:10px 14px;border-radius:14px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;text-align:center;z-index:20}#toast.show{opacity:1;transform:translate(-50%,0)}

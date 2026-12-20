@@ -40,7 +40,10 @@ window.onAnswer = t => {
   busy = false; if (doingEl) { doingEl.remove(); doingEl = null; }
   bubble("assistant", t); shown++; down(); if (!$("#sheet").hidden) renderTasks();
 };
-window.onHeard = t => { $("#mic").classList.remove("on"); if (t) send(t); };
+window.onHeard = t => { $("#mic").classList.remove("on"); inp.placeholder = "اكتب لسهيل…"; if (t) send(t); else if (!busy) inp.value = ""; };
+window.onListen = t => { inp.value = ""; inp.placeholder = "🎙️ " + t; };
+window.onListenErr = m => { $("#mic").classList.remove("on"); inp.placeholder = "اكتب لسهيل…"; toast(m); };
+function toast(m) { let t = $("#toast"); if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); } t.textContent = m; t.className = "show"; clearTimeout(t._h); t._h = setTimeout(() => t.className = "", 3500); }
 window.onResumeApp = () => { if (!busy) load(); refresh(); };
 window.onPerms = () => refresh();
 window.onBack = () => { if (!$("#sheet").hidden) { $("#sheet").hidden = true; return; } A.exit(); };
@@ -49,7 +52,11 @@ function grow() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scr
 inp.addEventListener("input", grow);
 inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(inp.value); } });
 $("#send").onclick = () => send(inp.value);
-$("#mic").onclick = () => { if (busy) return; $("#mic").classList.add("on"); A.listen(); };
+$("#mic").onclick = () => {
+  if (busy) return;
+  if ($("#mic").classList.contains("on")) { A.stopListen && A.stopListen(); return; }
+  $("#mic").classList.add("on"); inp.placeholder = "🎙️ لحظة…"; A.listen();
+};
 document.querySelectorAll("[data-q]").forEach(b => b.onclick = () => send(b.dataset.q));
 $("#tipOn").onclick = () => A.setBubble(true);
 

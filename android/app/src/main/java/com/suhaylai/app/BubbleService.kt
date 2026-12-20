@@ -58,6 +58,13 @@ class BubbleService : Service() {
             c.startForegroundService(Intent(c, BubbleService::class.java))
         }
 
+        /** نعيد تشغيلها (مثلاً بعد ما يسمح بالميكروفون) */
+        fun restart(c: Context) {
+            if (instance == null) { start(c); return }
+            c.stopService(Intent(c, BubbleService::class.java))
+            Handler(Looper.getMainLooper()).postDelayed({ start(c) }, 300)
+        }
+
         fun stop(c: Context) {
             Store.setFlag(c, "bubble", false)
             c.stopService(Intent(c, BubbleService::class.java))
@@ -133,8 +140,18 @@ class BubbleService : Service() {
             .addAction(Notification.Action.Builder(null, "إخفاء الكبسولة", stopPi).build())
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= 34) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(NID, n)
+        // نوع «ميكروفون» ضروري في أندرويد 11+ عشان يقدر يسمعك وأنت في تطبيق ثاني
+        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        try {
+            when {
+                Build.VERSION.SDK_INT >= 34 -> startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                    (if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0))
+                Build.VERSION.SDK_INT >= 30 && mic -> startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                else -> startForeground(NID, n)
+            }
+        } catch (e: Exception) {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NID, n)
+        }
     }
 
     // ===== الشكل =====
@@ -268,29 +285,33 @@ class BubbleService : Service() {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("ask_mic", true))
             return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { say("جوالك ما فيه خدمة التعرف على الصوت (Google)"); return }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { say("جوالك ما فيه خدمة التعرف على الصوت — ثبّت تطبيق Google من المتجر"); return }
         buzz()
         listen()
     }
 
-    private fun listen() {
+    private var heardSomething = false
+
+    private fun listen(attempt: Int = 0) {
         try { rec?.destroy() } catch (e: Exception) { }
-        rec = SpeechRecognizer.createSpeechRecognizer(this).apply {
+        heardSomething = false
+        rec = Voice.recognizer(this, attempt).apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(p: Bundle?) { listening = true; setState("listen", "أسمعك… 🎙️") }
-                override fun onBeginningOfSpeech() {}
+                override fun onBeginningOfSpeech() { heardSomething = true }
                 override fun onRmsChanged(v: Float) {}
                 override fun onBufferReceived(b: ByteArray?) {}
-                override fun onEndOfSpeech() { listening = false }
+                override fun onEndOfSpeech() { setState("think", "لحظة…") }
                 override fun onError(e: Int) {
                     listening = false
-                    setState("show", if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) "ما سمعتك 🙈 اضغط وتكلم" else "ما قدرت أسمع، جرّب مرة ثانية")
-                    main.postDelayed(collapse, 2500)
+                    if (attempt < 2 && Voice.retryable(e)) { main.postDelayed({ listen(attempt + 1) }, 250); return }
+                    setState("show", Voice.errText(e))
+                    main.postDelayed(collapse, 3500)
                 }
                 override fun onResults(r: Bundle?) {
                     listening = false
                     val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
-                    if (t.isEmpty()) { setState("show", "ما سمعتك 🙈"); main.postDelayed(collapse, 2000) } else handle(t)
+                    if (t.isEmpty()) { setState("show", "ما سمعتك 🙈"); main.postDelayed(collapse, 2500) } else handle(t)
                 }
                 override fun onPartialResults(r: Bundle?) {
                     val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -298,11 +319,8 @@ class BubbleService : Service() {
                 }
                 override fun onEvent(t: Int, b: Bundle?) {}
             })
-            startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
-                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
+            setState("listen", "لحظة… 🎙️")
+            startListening(Voice.intent(attempt))
         }
     }
 

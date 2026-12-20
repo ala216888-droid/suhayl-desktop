@@ -13,7 +13,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.provider.Settings
+import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -96,6 +98,9 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) {
         super.onRequestPermissionsResult(rc, p, r)
+        // لو الكبسولة شغالة نعيد تشغيلها عشان تاخذ صلاحية الميكروفون
+        if (BubbleService.instance != null && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+            BubbleService.restart(this)
         js("window.onPerms && window.onPerms()")
     }
 
@@ -106,6 +111,56 @@ class MainActivity : Activity() {
             val t = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: ""
             js("window.onHeard && window.onHeard(${q(t)})")
         }
+    }
+
+    private var rec: SpeechRecognizer? = null
+
+    /** نسمع داخل التطبيق (أوضح من نافذة قوقل وتطلع الكلمات وأنت تتكلم) */
+    private fun startListen(attempt: Int) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            askMic(); js("window.onHeard && window.onHeard('')"); return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { fallbackIntent(); return }
+        try { rec?.destroy() } catch (e: Exception) { }
+        rec = Voice.recognizer(this, attempt).apply {
+            setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(p: Bundle?) { js("window.onListen && window.onListen('أسمعك… تكلم')") }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(v: Float) {}
+                override fun onBufferReceived(b: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onError(e: Int) {
+                    if (attempt < 2 && Voice.retryable(e)) { main.postDelayed({ startListen(attempt + 1) }, 250); return }
+                    if (attempt >= 2 && e != SpeechRecognizer.ERROR_NO_MATCH && e != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) { fallbackIntent(); return }
+                    js("window.onListenErr && window.onListenErr(${q(Voice.errText(e))})")
+                }
+                override fun onResults(r: Bundle?) {
+                    val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                    js("window.onHeard && window.onHeard(${q(t)})")
+                }
+                override fun onPartialResults(r: Bundle?) {
+                    val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    if (!t.isNullOrBlank()) js("window.onListen && window.onListen(${q(t)})")
+                }
+                override fun onEvent(t: Int, b: Bundle?) {}
+            })
+            startListening(Voice.intent(attempt))
+        }
+    }
+
+    /** آخر حل: نافذة قوقل للصوت */
+    private fun fallbackIntent() {
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Voice.intent(0).putExtra(RecognizerIntent.EXTRA_PROMPT, "تكلم مع سهيل…"), REQ_SPEECH)
+        } catch (e: Exception) {
+            js("window.onListenErr && window.onListenErr(${q("جوالك ما فيه خدمة الصوت — ثبّت تطبيق Google من المتجر")})")
+        }
+    }
+
+    override fun onDestroy() {
+        try { rec?.destroy() } catch (e: Exception) { }
+        super.onDestroy()
     }
 
     inner class Bridge {
@@ -126,16 +181,8 @@ class MainActivity : Activity() {
             }.start()
         }
 
-        @JavascriptInterface fun listen() = main.post {
-            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { askMic(); return@post }
-            try {
-                @Suppress("DEPRECATION")
-                startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
-                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "تكلم مع سهيل…"), REQ_SPEECH)
-            } catch (e: Exception) { js("window.onHeard && window.onHeard('')") }
-        }
+        @JavascriptInterface fun listen() = main.post { startListen(0) }
+        @JavascriptInterface fun stopListen() = main.post { try { rec?.stopListening() } catch (e: Exception) { } }
 
         @JavascriptInterface fun state(): String {
             val c = this@MainActivity
