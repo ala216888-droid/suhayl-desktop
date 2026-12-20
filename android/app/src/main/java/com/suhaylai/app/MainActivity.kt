@@ -191,6 +191,7 @@ class MainActivity : Activity() {
                 .put("overlay", Settings.canDrawOverlays(c))
                 .put("mic", checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                 .put("usage", usageGranted())
+                .put("hands", Hands.on())
                 .put("voice", Store.flag(c, "voice", true))
                 .put("hasKey", Store.key(c).isNotBlank())
                 .toString()
@@ -211,6 +212,12 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun openUsage() = main.post {
             try { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
+        }
+        @JavascriptInterface fun openHands() = main.post {
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { }
+        }
+        @JavascriptInterface fun openAppInfo() = main.post {
+            try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (e: Exception) { }
         }
         @JavascriptInterface fun askMicPerm() = main.post { askMic() }
         @JavascriptInterface fun setVoice(on: Boolean) = Store.setFlag(this@MainActivity, "voice", on)

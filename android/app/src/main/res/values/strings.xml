@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">سهيل</string>
+    <string name="hands_label">سهيل — التحكم بالجوال</string>
+    <string name="hands_desc">يخلّي سهيل يقرأ الشاشة ويضغط ويكتب بدالك لما تطلب منه بالصوت (مثل: اكتب ملاحظة، شغّل مقطع). ما يقرأ خانات كلمات المرور، وما يشتغل داخل تطبيقات البنوك والدفع، ويسألك قبل أي إرسال أو دفع أو حذف.</string>
 </resources>

@@ -41,6 +41,15 @@ object Tools {
  {"type":"function","function":{"name":"media","description":"يتحكم بتشغيل الأغاني والمقاطع","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["play_pause","next","previous"]}},"required":["action"]}}},
  {"type":"function","function":{"name":"what_am_i_doing","description":"يعرف التطبيق اللي كان المستخدم فاتحه قبل شوي","parameters":{"type":"object","properties":{}}}},
  {"type":"function","function":{"name":"phone_info","description":"البطارية والجهاز","parameters":{"type":"object","properties":{}}}},
+ {"type":"function","function":{"name":"play_video","description":"يشغّل مقطع في يوتيوب على طول (يدوّر ويضغط أول نتيجة)","parameters":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}}},
+ {"type":"function","function":{"name":"write_note","description":"يكتب ملاحظة جديدة في تطبيق الملاحظات بالنص اللي يبيه المستخدم","parameters":{"type":"object","properties":{"text":{"type":"string"},"title":{"type":"string"}},"required":["text"]}}},
+ {"type":"function","function":{"name":"screen_read","description":"يقرأ وش مكتوب على الشاشة الحين (عشان تعرف وين المستخدم ووش الأزرار)","parameters":{"type":"object","properties":{}}}},
+ {"type":"function","function":{"name":"tap","description":"يضغط زر أو عنصر على الشاشة بالاسم المكتوب عليه. أزرار الإرسال/الدفع/الحذف/الشراء/الاتصال تحتاج confirmed=true بعد ما المستخدم يوافق بنفسه","parameters":{"type":"object","properties":{"target":{"type":"string"},"confirmed":{"type":"boolean"}},"required":["target"]}}},
+ {"type":"function","function":{"name":"type_text","description":"يكتب نص في خانة الكتابة المفتوحة على الشاشة (رسالة، بحث، ملاحظة…)","parameters":{"type":"object","properties":{"text":{"type":"string"},"field":{"type":"string","description":"اسم/تلميح الخانة لو فيه أكثر من وحدة"},"append":{"type":"boolean"}},"required":["text"]}}},
+ {"type":"function","function":{"name":"press_enter","description":"يضغط إدخال/بحث في الكيبورد","parameters":{"type":"object","properties":{}}}},
+ {"type":"function","function":{"name":"scroll","description":"يمرر الشاشة لتحت أو لفوق","parameters":{"type":"object","properties":{"direction":{"type":"string","enum":["down","up"]}},"required":["direction"]}}},
+ {"type":"function","function":{"name":"go","description":"رجوع أو الشاشة الرئيسية أو التطبيقات الأخيرة أو الإشعارات","parameters":{"type":"object","properties":{"where":{"type":"string","enum":["back","home","recents","notifications"]}},"required":["where"]}}},
+ {"type":"function","function":{"name":"wait","description":"ينتظر ثواني لين تفتح الصفحة","parameters":{"type":"object","properties":{"seconds":{"type":"number"}},"required":["seconds"]}}},
  {"type":"function","function":{"name":"copy_text","description":"ينسخ نص للحافظة","parameters":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}}}
 ]"""
 
@@ -65,6 +74,15 @@ object Tools {
         "what_am_i_doing" -> "أشوف وش فاتح…"
         "phone_info" -> "أشيّك على جوالك…"
         "copy_text" -> "نسخت ✓"
+        "play_video" -> "أشغّل المقطع ▶️"
+        "write_note" -> "أكتب الملاحظة 📝"
+        "screen_read" -> "أشوف الشاشة 👀"
+        "tap" -> "أضغط «${a.optString("target")}»"
+        "type_text" -> "أكتب ✍️"
+        "press_enter" -> "أضغط إدخال"
+        "scroll" -> "أمرر…"
+        "go" -> "أرجع…"
+        "wait" -> "لحظة…"
         else -> "أشتغل…"
     }
 
@@ -147,6 +165,15 @@ object Tools {
                 c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("سهيل", a.optString("text")))
                 ok()
             }
+            "play_video" -> Hands.playVideo(c, a.optString("query"))
+            "write_note" -> Hands.note(c, a.optString("text"), a.optString("title").ifBlank { null })
+            "screen_read" -> Hands.screen()
+            "tap" -> Hands.tap(a.optString("target"), a.optBoolean("confirmed", false))
+            "type_text" -> Hands.type(a.optString("text"), a.optString("field").ifBlank { null }, a.optBoolean("append", false))
+            "press_enter" -> Hands.enter()
+            "scroll" -> Hands.scroll(a.optString("direction") != "up")
+            "go" -> Hands.go(a.optString("where"))
+            "wait" -> { Thread.sleep((a.optDouble("seconds", 1.0).coerceIn(0.3, 6.0) * 1000).toLong()); ok() }
             else -> err("أداة غير معروفة")
         }
     } catch (e: Exception) {
@@ -185,11 +212,14 @@ object Tools {
         val pkg = best?.second ?: return err("ما لقيت تطبيق اسمه «$raw» في جوالك")
         val i = pm.getLaunchIntentForPackage(pkg) ?: return err("ما قدرت أفتحه")
         start(c, i)
-        return ok().put("opened", pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString())
+        val res = ok().put("opened", pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString())
+        if (Hands.on()) { Thread.sleep(1500); val s = Hands.screen(900); if (s.optBoolean("ok")) res.put("now_on_screen", s.optString("screen")) }
+        return res
     }
 
     /** آخر تطبيق كان قدام المستخدم (يحتاج صلاحية «الوصول لبيانات الاستخدام») */
     fun lastApp(c: Context): String? {
+        if (Hands.lastPkg.isNotEmpty()) try { return c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(Hands.lastPkg, 0)).toString() } catch (e: Exception) { }
         return try {
             val um = c.getSystemService(UsageStatsManager::class.java)
             val now = System.currentTimeMillis()

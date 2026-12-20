@@ -2,7 +2,7 @@
 const A = window.Android || { // نسخة تجريبية للمتصفح
   history: () => "[]", clearHistory() {}, tasks: () => "[]", toggleTask() {}, delTask() {},
   ask: t => setTimeout(() => window.onAnswer("(تجربة) وصلني: " + t), 700), listen: () => setTimeout(() => window.onHeard("افتح يوتيوب"), 600),
-  state: () => '{"bubble":false,"overlay":false,"mic":false,"usage":false,"voice":true,"hasKey":false}',
+  state: () => '{"hands":false,"bubble":false,"overlay":false,"mic":false,"usage":false,"voice":true,"hasKey":false}',
   setBubble() {}, openUsage() {}, askMicPerm() {}, setVoice() {}, setKey() {}, open() {}, exit() {}, version: () => "dev"
 };
 const $ = s => document.querySelector(s);
@@ -69,6 +69,8 @@ function refresh() {
   $("#micSt").textContent = s.mic ? "مسموح ✓" : "يحتاج إذن عشان تتكلم معه";
   $("#micBtn").style.display = s.mic ? "none" : "";
   $("#usageBtn").textContent = s.usage ? "مفعّل ✓" : "فعّل"; $("#usageBtn").className = "mini" + (s.usage ? " ok" : "");
+  $("#handsBtn").textContent = s.hands ? "مفعّل ✓" : "فعّل"; $("#handsBtn").className = "mini" + (s.hands ? " ok" : "");
+  $("#handsHow").hidden = !!s.hands;
   $("#keySt").textContent = s.hasKey ? "✓ مفتاحك محفوظ — تقدر تمسحه بحفظ خانة فاضية" : "";
 }
 function renderTasks() {
@@ -90,6 +92,8 @@ $("#sheet").onclick = e => { if (e.target.id === "sheet") $("#sheet").hidden = t
 $("#swBubble").onchange = e => A.setBubble(e.target.checked);
 $("#swVoice").onchange = e => A.setVoice(e.target.checked);
 $("#micBtn").onclick = () => A.askMicPerm();
+$("#handsBtn").onclick = () => A.openHands && A.openHands();
+$("#appInfo").onclick = () => A.openAppInfo && A.openAppInfo();
 $("#usageBtn").onclick = () => A.openUsage();
 $("#saveKey").onclick = () => {
   const k = $("#key").value.trim();

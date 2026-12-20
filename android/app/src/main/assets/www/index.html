@@ -20,8 +20,8 @@
     <p>تكلم معي بالصوت أو اكتب، وأنفّذ لك مهامك: أفتح تطبيق، أدوّر في يوتيوب، أحط تذكير، أضبط منبّه…</p>
     <div class="chips">
       <button data-q="ذكّرني أشرب موية بعد ساعة">⏰ ذكّرني بعد ساعة</button>
-      <button data-q="افتح يوتيوب وشغّل أغاني هادية">▶️ أغاني هادية</button>
-      <button data-q="كم بطارية جوالي؟">🔋 البطارية</button>
+      <button data-q="شغّل مقطع أغاني هادية في يوتيوب">▶️ شغّل مقطع</button>
+      <button data-q="اكتب ملاحظة: أشتري حليب وخبز">📝 اكتب ملاحظة</button>
       <button data-q="وش مهامي؟">✅ مهامي</button>
     </div>
     <div class="tip" id="bubbleTip">
@@ -50,6 +50,18 @@
     <div class="row">
       <div><b>يرد بالصوت</b><small>سهيل يقرأ ردّه في الكبسولة</small></div>
       <label class="sw"><input type="checkbox" id="swVoice"><i></i></label>
+    </div>
+    <div class="row hl">
+      <div><b>🖐️ يتحكم بالجوال</b><small>عشان يكتب في الملاحظات، يضغط الأزرار، ويشغّل المقاطع بدالك</small></div>
+      <button class="mini" id="handsBtn">فعّل</button>
+    </div>
+    <div class="howto" id="handsHow" hidden>
+      <b>طريقة التفعيل:</b>
+      <ol>
+        <li>اضغط «فعّل» ← تفتح «إمكانية الوصول».</li>
+        <li>ادخل <b>التطبيقات المثبتة</b> (أو الخدمات المثبتة) ← <b>سهيل — التحكم بالجوال</b> ← شغّله.</li>
+        <li>إذا طلع «إعداد مقيّد» وما رضي: ارجع واضغط <button class="lnk" id="appInfo">معلومات التطبيق</button> ← النقاط ⋮ فوق ← <b>السماح بالإعدادات المقيّدة</b>، وبعدها كرر الخطوة 2.</li>
+      </ol>
     </div>
     <div class="row">
       <div><b>الميكروفون</b><small id="micSt">—</small></div>
