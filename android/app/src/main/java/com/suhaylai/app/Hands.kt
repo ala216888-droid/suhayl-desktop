@@ -206,12 +206,23 @@ class Hands : AccessibilityService() {
 
         /** يفتح يوتيوب على البحث ويضغط أول مقطع (مو إعلان) */
         fun playVideo(c: Context, query: String): JSONObject {
-            val url = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query.take(200), "UTF-8")
+            val q = query.take(200)
+            // نطلب من يوتيوب نفسه يدوّر ويشغّل (نفس طريقة مساعد قوقل)
+            for (pkg in listOf("com.google.android.youtube", "com.google.android.apps.youtube.music")) {
+                val pi = Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+                    .setPackage(pkg).putExtra(android.app.SearchManager.QUERY, q)
+                    .putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (!on()) {
+                    try { c.startActivity(pi); return ok().put("playing", q).put("app", appName(pkg)) } catch (e: Exception) { }
+                }
+            }
+            val url = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(q, "UTF-8")
             val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val yt = "com.google.android.youtube"
             if (try { c.packageManager.getPackageInfo(yt, 0); true } catch (e: Exception) { false }) i.setPackage(yt)
             c.startActivity(i)
-            if (!on()) return ok().put("note", "فتحت نتائج البحث. عشان أضغط المقطع بنفسي، فعّل «التحكم بالجوال» من الإعدادات")
+            if (!on()) return ok().put("note", "فتحت نتائج البحث في يوتيوب — قل للمستخدم يضغط المقطع اللي يبيه")
             // ننتظر الصفحة تفتح
             var r: AccessibilityNodeInfo? = null
             for (k in 0 until 16) {

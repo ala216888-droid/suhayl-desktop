@@ -53,7 +53,19 @@ object Tools {
  {"type":"function","function":{"name":"copy_text","description":"ينسخ نص للحافظة","parameters":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}}}
 ]"""
 
-    fun defs(): JSONArray = JSONArray(DEFS)
+    private val HANDS = setOf("screen_read", "tap", "type_text", "press_enter", "scroll", "go")
+
+    /** أدوات التحكم بالشاشة تطلع بس لو خدمة «اليدين» شغالة */
+    fun defs(): JSONArray {
+        val all = JSONArray(DEFS)
+        if (Hands.on()) return all
+        val out = JSONArray()
+        for (i in 0 until all.length()) {
+            val d = all.getJSONObject(i)
+            if (d.getJSONObject("function").optString("name") !in HANDS) out.put(d)
+        }
+        return out
+    }
 
     fun label(name: String, a: JSONObject): String = when (name) {
         "open_app" -> "أفتح ${a.optString("name")}…"
