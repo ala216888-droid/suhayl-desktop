@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+def vc = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+
+android {
+    namespace 'com.suhaylai.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.suhaylai.app'
+        minSdk 26
+        targetSdk 34
+        versionCode vc
+        versionName "1.0." + vc
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('suhayl.keystore')
+            storePassword System.getenv("SUHAYL_KS_PASS") ?: 'suhayl-public'
+            keyAlias 'suhayl'
+            keyPassword System.getenv("SUHAYL_KS_PASS") ?: 'suhayl-public'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
