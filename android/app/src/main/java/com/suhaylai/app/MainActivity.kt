@@ -58,6 +58,10 @@ class MainActivity : Activity() {
         setContentView(web)
 
         if (Store.flag(this, "bubble", false)) BubbleService.start(this)
+        Reminders.channel(this)
+        // إذن الإشعارات (أندرويد 13+) عشان التذكير يرن
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 13)
         handleIntent(intent)
     }
 

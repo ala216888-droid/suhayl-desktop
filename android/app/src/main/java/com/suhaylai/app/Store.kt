@@ -91,6 +91,7 @@ object Store {
 
     @Synchronized
     fun delTask(c: Context, id: String) {
+        Reminders.cancel(c, id)
         val all = tasks(c)
         val out = JSONArray()
         for (i in 0 until all.length()) if (all.getJSONObject(i).optString("id") != id) out.put(all.get(i))

@@ -26,7 +26,11 @@ object Ai {
         "قبل أي إرسال أو دفع أو شراء أو حذف أو نشر أو اتصال: قل للمستخدم وش بتسوي بالضبط واسأله «أكمل؟»، ولا تستخدم confirmed=true إلا إذا قال نعم في رسالته. " +
         "لا تتحكم في تطبيقات البنوك والدفع، ولا تكتب كلمات مرور أو رموز تحقق أو أرقام بطاقات. " +
         "نفّذ مباشرة إذا الطلب واضح وبعدها قل وش سويت بجملة. لا تخترع نتائج، وإذا الأداة رجعت خطأ قل بصراحة. " +
-        "لا تطلب ولا تحفظ كلمات مرور أو بيانات بنكية."
+        "لا تطلب ولا تحفظ كلمات مرور أو بيانات بنكية. " +
+        "قواعد مهمة جداً: أي شي يبيه المستخدم ينفذ لازم تستدعي له أداة. لا تقول «سويت/فتحت/شغلت/ذكّرتك/ضبطت» إلا بعد ما الأداة ترجع ok=true. " +
+        "لا تكتب روابط من عندك أبداً (خصوصاً روابط يوتيوب) — للأغاني والمقاطع استخدم play_video. " +
+        "«ذكّرني بعد كذا» = add_task مع minutes (ساعة = 60). «ذكّرني الساعة كذا» احسب الدقائق من الوقت الحين. " +
+        "إذا الأداة رجعت خطأ قله بصراحة."
 
     private fun call(c: Context, messages: JSONArray): JSONObject {
         val key = Store.key(c)
@@ -77,12 +81,24 @@ object Ai {
             val m = h.getJSONObject(i)
             msgs.put(JSONObject().put("role", m.optString("role")).put("content", m.optString("content")))
         }
+        var usedTool = false
+        var nudged = false
+        val claims = Regex("(سويت|فتحت|شغلت|شغّلت|ذكرتك|ذكّرتك|بذكرك|بذكّرك|ضبطت|حطيت|كتبت|أرسلت|ارسلت|تم )")
         try {
             for (step in 0 until 14) {
                 val m = call(c, msgs)
                 val calls = m.optJSONArray("tool_calls")
                 if (calls == null || calls.length() == 0) {
-                    val reply = (if (m.isNull("content")) "" else m.optString("content")).trim().ifEmpty { "تم 👍" }
+                    val said = if (m.isNull("content")) "" else m.optString("content")
+                    // ادّعى إنه سوّى شي بدون ما يستدعي أداة؟ نرجعه يسويه صدق
+                    if (!usedTool && !nudged && (claims.containsMatchIn(said) || Regex("https?://").containsMatchIn(said))) {
+                        nudged = true
+                        msgs.put(JSONObject().put("role", "assistant").put("content", said))
+                        msgs.put(JSONObject().put("role", "system").put("content",
+                            "أنت ما استدعيت أي أداة، فما صار شي فعلياً والروابط اللي كتبتها ممكن تكون غلط. استدعِ الأداة المناسبة الحين (play_video للأغاني، add_task للتذكير، open_app…)، أو قل بصراحة إنك ما تقدر."))
+                        continue
+                    }
+                    val reply = said.trim().ifEmpty { "تم 👍" }
                     Store.addHistory(c, "assistant", reply, from)
                     return reply
                 }
@@ -92,6 +108,7 @@ object Ai {
                     val fn = tc.getJSONObject("function")
                     val name = fn.optString("name")
                     val args = try { JSONObject(fn.optString("arguments", "{}").ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
+                    usedTool = true
                     onDoing(Tools.label(name, args))
                     val res = Tools.run(c, name, args)
                     msgs.put(JSONObject().put("role", "tool").put("tool_call_id", tc.optString("id")).put("content", res.toString().take(6000)))
